@@ -96,9 +96,10 @@ def weather_advice(weather, ask_model):
     recent = load_recent_advice()
     prompt = (
         f"Today's weather: {weather['conditions']}, high of {weather['high_c']} "
-        f"Celsius. Write one short sentence, under 20 words, giving me this "
-        f"advice: {advice}. Be dry and make the advice itself unmistakable. "
-        "Don't greet me, use my name, quote any figures or add other advice."
+        f"Celsius. Write one sentence of 10 to 20 words that gives me this "
+        f"advice: {advice}. Work in a deadpan joke about the weather or about me "
+        "ignoring you. Bare advice without the joke is not acceptable, but the "
+        "advice must still be clear. Don't greet me, use my name, quote any figures or add other advice."
     )
     if recent:
         prompt += (
