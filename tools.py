@@ -76,7 +76,7 @@ def get_weather(city=DEFAULT_CITY, day="today"):
             "longitude": place["longitude"],
             "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
             "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
-            "precipitation_probability_max",
+            "precipitation_probability_max,uv_index_max",
             "timezone": "auto",
             "forecast_days": len(DAYS),
         },
@@ -92,6 +92,7 @@ def get_weather(city=DEFAULT_CITY, day="today"):
         "high_c": round(daily["temperature_2m_max"][index]),
         "low_c": round(daily["temperature_2m_min"][index]),
         "rain_chance_percent": daily["precipitation_probability_max"][index],
+        "uv_index_max": daily["uv_index_max"][index],
     }
     if day == "today":
         weather["now"] = {

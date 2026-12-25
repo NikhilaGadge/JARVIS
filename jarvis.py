@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
-from groq import APIConnectionError, APIError, AuthenticationError, Groq
+from groq import APIConnectionError, APIError, AuthenticationError, Groq, GroqError
 
 from morning import briefing
 from tools import TOOLS, run_tool
@@ -119,6 +119,28 @@ def stream_reply(client, model, history):
     return " ".join(texts)
 
 
+def ask_once(client, model, prompt):
+    """Return a single short reply, or None if Groq can't provide one.
+
+    Never retries, so the briefing stays quick and costs at most one request.
+    """
+    try:
+        response = client.with_options(max_retries=0, timeout=10).chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=1.0,  # variety matters more than precision here
+            max_completion_tokens=MAX_REPLY_TOKENS,
+        )
+    except (GroqError, httpx.HTTPError):
+        return None
+    if not response.choices or response.choices[0].finish_reason != "stop":
+        return None
+    return response.choices[0].message.content
+
+
 def main():
     # Model output can contain characters a legacy Windows code page can't print.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -165,7 +187,15 @@ def main():
             continue
         if command == "/morning":
             now = datetime.now()
-            text = briefing(salutation(now.hour), now)
+            try:
+                text = briefing(
+                    salutation(now.hour),
+                    now,
+                    lambda prompt: ask_once(client, model, prompt),
+                )
+            except KeyboardInterrupt:
+                print("[Briefing cancelled]\n")
+                continue
             print(f"Jarvis: {text}\n")
             voice.say(text)
             # Remembered, so follow-up questions about it make sense.
