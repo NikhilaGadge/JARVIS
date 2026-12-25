@@ -1,10 +1,12 @@
-"""The /morning briefing: greeting, date, weather, advice and a quote."""
+"""The /morning briefing: greeting, date, weather, advice, events and a quote."""
 
 import json
 import random
 from pathlib import Path
 
-from tools import ToolError, get_weather
+from apple_calendar import get_todays_events
+from errors import ToolError
+from tools import get_weather
 
 # Recent advice, kept so the model can avoid repeating itself.
 ADVICE_LOG = Path(__file__).with_name(".advice_log.json")
@@ -119,6 +121,35 @@ def weather_advice(weather, ask_model):
     return line
 
 
+def describe_event(event):
+    if "all_day" in event:
+        return f"{event['title']}, all day"
+    if "start" in event and "end" in event:
+        return f"{event['title']}, from {event['start']} to {event['end']}"
+    if "start" in event:
+        return f"{event['title']}, at {event['start']}"
+    if "end" in event:
+        return f"{event['title']}, until {event['end']}"
+    return event["title"]
+
+
+def events_summary():
+    try:
+        calendar = get_todays_events()
+    except ToolError as e:
+        return f"I can't check your calendar. {e}"
+    events, warning = calendar["events"], calendar.get("warning")
+    if events:
+        count = "one event" if len(events) == 1 else f"{len(events)} events"
+        listed = "; ".join(describe_event(event) for event in events)
+        summary = f"You have {count} today: {listed}."
+    elif warning:
+        summary = "I found no events today."
+    else:
+        summary = "Your calendar is clear today."
+    return f"{summary} {warning}" if warning else summary
+
+
 def briefing(salutation, now, ask_model):
     """Return the whole briefing as text that reads well aloud.
 
@@ -133,5 +164,5 @@ def briefing(salutation, now, ask_model):
     quote, author = random.choice(QUOTES)
     return (
         f"{salutation} It's {now:%A}, {now.day} {now:%B %Y}. {outlook} "
-        f"Here's a thought from {author}: “{quote}”"
+        f"{events_summary()} Here's a thought from {author}: “{quote}”"
     )

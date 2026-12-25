@@ -1,9 +1,12 @@
-"""Tools the model can call: the current time and the weather."""
+"""Tools the model can call: the time, the weather and today's calendar."""
 
 import json
 from datetime import datetime
 
 import httpx
+
+from apple_calendar import get_todays_events
+from errors import ToolError
 
 DEFAULT_CITY = "Bochum"
 DAYS = ("today", "tomorrow", "day_after_tomorrow")
@@ -24,10 +27,6 @@ CONDITIONS = {
     95: "thunderstorms", 96: "thunderstorms with hail",
     99: "thunderstorms with heavy hail",
 }
-
-
-class ToolError(Exception):
-    """A problem worth explaining to the user."""
 
 
 def get_current_time():
@@ -104,7 +103,11 @@ def get_weather(city=DEFAULT_CITY, day="today"):
     return weather
 
 
-FUNCTIONS = {"get_current_time": get_current_time, "get_weather": get_weather}
+FUNCTIONS = {
+    "get_current_time": get_current_time,
+    "get_weather": get_weather,
+    "get_todays_events": get_todays_events,
+}
 
 TOOLS = [
     {
@@ -140,6 +143,17 @@ TOOLS = [
                     },
                 },
             },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_todays_events",
+            "description": (
+                "Get today's events from the user's Apple Calendar. It is "
+                "read-only and covers no other days."
+            ),
+            "parameters": {"type": "object", "properties": {}},
         },
     },
 ]
