@@ -1,11 +1,13 @@
-"""The /morning briefing: greeting, date, weather, advice, events and a quote."""
+"""The /morning briefing: greeting, date, weather, advice, events, job search, quote."""
 
 import json
 import random
+from datetime import date
 from pathlib import Path
 
 from apple_calendar import get_todays_events
 from errors import ToolError
+from job_search import get_job_search_summary
 from tools import get_weather
 
 # Recent advice, kept so the model can avoid repeating itself.
@@ -150,6 +152,58 @@ def events_summary():
     return f"{summary} {warning}" if warning else summary
 
 
+def counted(number, singular, plural=None):
+    return f"{number or 'no'} {singular if number == 1 else plural or singular + 's'}"
+
+
+def name_list(names, limit=3):
+    """Join names for speech, shortening long lists."""
+    names = list(dict.fromkeys(names))
+    if len(names) > limit:
+        names = [*names[:limit], f"{len(names) - limit} more"]
+    return " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
+
+
+def jobs_summary(today):
+    try:
+        jobs = get_job_search_summary()
+    except ToolError as e:
+        return f"I can't check your job search. {e}"
+    since = date.fromisoformat(jobs["since"])
+    days = (today - since).days
+    when = "yesterday" if days == 1 else f"{since:%A}" if days < 7 else (
+        f"{since.day} {since:%B}"
+    )
+    text = (
+        f"On the job hunt, {counted(jobs['new_jobs_found'], 'new job')} found since "
+        f"{when}, and you've applied to {jobs['total_applied']} in total."
+    )
+    rejections, replies = jobs["new_rejections"], jobs["new_replies"]
+    if rejections:
+        text += f" {counted(len(rejections), 'new rejection')}: {name_list(rejections)}."
+    if replies:
+        text += (
+            f" {counted(len(replies), 'new reply', 'new replies')}: {name_list(replies)}."
+        )
+    if not (rejections or replies):
+        text += " No new rejections or replies."
+
+    waiting = jobs["waiting_for_user"]
+    actions = []
+    if waiting["replies_to_handle"]:
+        actions.append(f"replies from {name_list(waiting['replies_to_handle'])}")
+    if waiting["ready_to_send"]:
+        ready = waiting["ready_to_send"]
+        actions.append(
+            f"{counted(len(ready), 'application')} ready to send, for {name_list(ready)}"
+        )
+    if waiting["jobs_to_decide_on"]:
+        actions.append(f"{counted(waiting['jobs_to_decide_on'], 'job')} to decide on")
+    if actions:
+        return f"{text} Waiting for you: {'; '.join(actions)}."
+    return f"{text} Nothing is waiting for you."
+
+
 def briefing(salutation, now, ask_model):
     """Return the whole briefing as text that reads well aloud.
 
@@ -164,5 +218,5 @@ def briefing(salutation, now, ask_model):
     quote, author = random.choice(QUOTES)
     return (
         f"{salutation} It's {now:%A}, {now.day} {now:%B %Y}. {outlook} "
-        f"{events_summary()} Here's a thought from {author}: “{quote}”"
+        f"{events_summary()} {jobs_summary(now.date())} Here's a thought from {author}: “{quote}”"
     )

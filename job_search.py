@@ -1,0 +1,188 @@
+"""Read-only summary of the Job Search Tracker Google Sheet."""
+
+import json
+import os
+import re
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from errors import ToolError
+
+SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
+VALUES_URL = "https://sheets.googleapis.com/v4/spreadsheets/{}/values/Jobs!A:R"
+COLUMNS = (
+    "Date found", "Title", "Company", "Open status", "Link",
+    "CV + letter made", "Applied on", "Status", "Status date", "Notes",
+)
+# Any other status, such as "Interview", is treated as a reply needing action.
+ROUTINE_STATUSES = {"", "not yet", "applied", "rejected", "closed", "posting closed"}
+# Email updates are logged in Notes as "[auto 10.12.] what happened".
+AUTO_NOTE = re.compile(r"\[auto (\d{1,2})\.(\d{1,2})\.\]")
+NOT_A_REPLY = re.compile(r"Eingangsbestätigung|Absage|reject", re.IGNORECASE)
+
+# What the sheet looked like at earlier checks, used to spot what is new.
+STATE_FILE = Path(__file__).with_name(".job_state.json")
+
+
+def fetch_rows():
+    key_file = os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE", "").strip()
+    sheet_id = os.getenv("JOB_SHEET_ID", "").strip()
+    if not (key_file and sheet_id):
+        raise ToolError("Google access for the job tracker isn't set up yet.")
+    if not Path(key_file).is_file():
+        raise ToolError("The Google key file for the job tracker is missing.")
+
+    from google.auth.transport.requests import AuthorizedSession
+    from google.oauth2.service_account import Credentials
+
+    try:
+        credentials = Credentials.from_service_account_file(key_file, scopes=[SCOPE])
+        response = AuthorizedSession(credentials).get(
+            VALUES_URL.format(sheet_id), timeout=15
+        )
+    except ValueError:
+        raise ToolError("The Google key file for the job tracker isn't valid.") from None
+    except Exception:
+        raise ToolError("Google Sheets could not be reached.") from None
+    if response.status_code in (403, 404):
+        raise ToolError(
+            "Google refused access to the job tracker. Check that it is shared "
+            "with the service account and that the Sheets API is on."
+        )
+    if response.status_code != 200:
+        raise ToolError(f"Google Sheets returned error {response.status_code}.")
+    return response.json().get("values", [])
+
+
+def parse_jobs(rows):
+    """Turn sheet rows into dictionaries, finding columns by their headings."""
+    header = [cell.strip() for cell in rows[0]] if rows else []
+    missing = [name for name in COLUMNS if name not in header]
+    if missing:
+        raise ToolError(f"The job tracker has no column called {missing[0]}.")
+    positions = {name: header.index(name) for name in COLUMNS}
+    jobs = []
+    for row in rows[1:]:
+        job = {
+            name: row[i].strip() if i < len(row) else ""
+            for name, i in positions.items()
+        }
+        if job["Title"] or job["Company"]:
+            jobs.append(job)
+    return jobs
+
+
+def parse_date(text):
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def job_key(job):
+    return job["Link"] or f"{job['Company']}|{job['Title']}|{job['Date found']}"
+
+
+def auto_notes(job, today):
+    """Return the (date, text) of each email update in a job's notes."""
+    parts = AUTO_NOTE.split(job["Notes"])
+    notes = []
+    for day, month, text in zip(parts[1::3], parts[2::3], parts[3::3]):
+        try:
+            when = date(today.year, int(month), int(day))
+            if when > today:  # written before New Year
+                when = when.replace(year=today.year - 1)
+        except ValueError:
+            when = date.min
+        notes.append((when, text))
+    return notes
+
+
+def load_baseline(today):
+    """Return (date, snapshot) of the last check before today, or None."""
+    try:
+        state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        checks = [(date.fromisoformat(day), jobs) for day, jobs in state.items()]
+        return max((c for c in checks if c[0] < today), key=lambda c: c[0], default=None)
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+
+
+def save_state(baseline, today, snapshot):
+    # Keeping the earlier check means asking twice in a day gives the same news.
+    state = {today.isoformat(): snapshot}
+    if baseline:
+        state[baseline[0].isoformat()] = baseline[1]
+    try:
+        STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+    except OSError:
+        pass  # the next check falls back to dates in the sheet
+
+
+def summarise(jobs, today, baseline):
+    """Compare the jobs with the last check. Without one, look back to yesterday."""
+    since = baseline[0] if baseline else today - timedelta(days=1)
+    before = baseline[1] if baseline else {}
+    new_jobs, rejections, replies = 0, [], []
+    ready, undecided, responses = [], 0, []
+
+    def is_recent(text):
+        return (parse_date(text) or date.min) >= since
+
+    for job in jobs:
+        company = job["Company"] or job["Title"]
+        status = job["Status"].casefold()
+        old_status, old_notes = before.get(job_key(job), ("", 0))
+        notes = auto_notes(job, today)
+        if baseline:
+            is_new = job_key(job) not in before
+            changed = status != old_status
+            fresh_notes = notes[old_notes:]
+        else:
+            is_new = is_recent(job["Date found"])
+            changed = is_recent(job["Status date"])
+            fresh_notes = [note for note in notes if note[0] >= since]
+
+        new_jobs += is_new
+        if status == "rejected" and changed:
+            rejections.append(company)
+        elif (status not in ROUTINE_STATUSES and changed) or any(
+            not NOT_A_REPLY.search(text) for _, text in fresh_notes
+        ):
+            replies.append(company)
+
+        if status not in ROUTINE_STATUSES:
+            responses.append(f"{company} ({job['Status']})")
+        elif status in ("", "not yet") and not job["Open status"].upper().startswith(
+            "CLOSED"
+        ):
+            if job["CV + letter made"].casefold().startswith("yes"):
+                ready.append(company)
+            else:
+                undecided += 1
+
+    return {
+        "since": since.isoformat(),
+        "new_jobs_found": new_jobs,
+        "total_applied": sum(parse_date(job["Applied on"]) is not None for job in jobs),
+        "new_rejections": rejections,
+        "new_replies": replies,
+        "waiting_for_user": {
+            "replies_to_handle": responses,
+            "ready_to_send": ready,
+            "jobs_to_decide_on": undecided,
+        },
+    }
+
+
+def get_job_search_summary():
+    jobs = parse_jobs(fetch_rows())
+    today = datetime.now().date()
+    baseline = load_baseline(today)
+    summary = summarise(jobs, today, baseline)
+    snapshot = {
+        job_key(job): [job["Status"].casefold(), len(auto_notes(job, today))]
+        for job in jobs
+    }
+    save_state(baseline, today, snapshot)
+    return summary

@@ -1,4 +1,4 @@
-"""Tools the model can call: the time, the weather and today's calendar."""
+"""Tools the model can call: time, weather, calendar and job search."""
 
 import json
 from datetime import datetime
@@ -7,6 +7,7 @@ import httpx
 
 from apple_calendar import get_todays_events
 from errors import ToolError
+from job_search import get_job_search_summary
 
 DEFAULT_CITY = "Bochum"
 DAYS = ("today", "tomorrow", "day_after_tomorrow")
@@ -107,6 +108,7 @@ FUNCTIONS = {
     "get_current_time": get_current_time,
     "get_weather": get_weather,
     "get_todays_events": get_todays_events,
+    "get_job_search_summary": get_job_search_summary,
 }
 
 TOOLS = [
@@ -152,6 +154,18 @@ TOOLS = [
             "description": (
                 "Get today's events from the user's Apple Calendar. It is "
                 "read-only and covers no other days."
+            ),
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_job_search_summary",
+            "description": (
+                "Summarise the user's job search from their tracker: new jobs, "
+                "total applications, new rejections and replies since the last "
+                "check, and what is waiting for them to act on."
             ),
             "parameters": {"type": "object", "properties": {}},
         },
