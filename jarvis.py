@@ -9,6 +9,7 @@ import httpx
 from dotenv import load_dotenv
 from groq import APIConnectionError, APIError, AuthenticationError, Groq
 
+from morning import briefing
 from tools import TOOLS, run_tool
 from voice import Voice
 
@@ -30,15 +31,15 @@ SYSTEM_PROMPT = (
     "something you cannot do."
 )
 
-def greeting(hour):
-    """Return a greeting for the given hour (0-23)."""
+def salutation(hour):
+    """Return 'Good morning, Nik.' or similar for the given hour (0-23)."""
     if 5 <= hour < 12:
         part = "morning"
     elif 12 <= hour < 17:
         part = "afternoon"
     else:
         part = "evening"
-    return f"Good {part}, {USER_NAME}. What can I do for you?"
+    return f"Good {part}, {USER_NAME}."
 
 
 def stream_message(client, model, messages, allow_tools):
@@ -131,9 +132,12 @@ def main():
     client = Groq(api_key=api_key)
     history = []
     voice = Voice()
-    welcome = greeting(datetime.now().hour)
+    welcome = f"{salutation(datetime.now().hour)} What can I do for you?"
     print(f"Jarvis: {welcome}")
-    print("(Enter stops speech, /reset clears the conversation, /exit quits)\n")
+    print(
+        "(/morning gives your briefing, /reset clears the conversation, "
+        "/exit quits, Enter stops speech)\n"
+    )
     voice.say(welcome)
 
     while True:
@@ -158,6 +162,15 @@ def main():
             history.clear()
             print("Jarvis: Conversation cleared.\n")
             voice.say("Conversation cleared.")
+            continue
+        if command == "/morning":
+            now = datetime.now()
+            text = briefing(salutation(now.hour), now)
+            print(f"Jarvis: {text}\n")
+            voice.say(text)
+            # Remembered, so follow-up questions about it make sense.
+            history.append({"role": "user", "content": "Give me my briefing."})
+            history.append({"role": "assistant", "content": text})
             continue
 
         history.append({"role": "user", "content": user_input})
