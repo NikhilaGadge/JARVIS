@@ -9,11 +9,15 @@ import httpx
 from dotenv import load_dotenv
 from groq import APIConnectionError, APIError, AuthenticationError, Groq
 
+from tools import TOOLS, run_tool
 from voice import Voice
 
 USER_NAME = "Nik"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 MAX_HISTORY = 40  # user + assistant messages sent with each request
+TEMPERATURE = 0.5  # lower is more accurate, higher is more playful
+MAX_REPLY_TOKENS = 1024  # includes hidden reasoning; stops runaway replies
+MAX_TOOL_ROUNDS = 5  # times the model may use tools before it must answer
 
 SYSTEM_PROMPT = (
     "You are Jarvis, Nikhila's personal assistant. Call her Nik. "
@@ -37,23 +41,81 @@ def greeting(hour):
     return f"Good {part}, {USER_NAME}. What can I do for you?"
 
 
-def stream_reply(client, model, history):
-    """Print the reply as it arrives and return the full text."""
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}, *history[-MAX_HISTORY:]]
+def stream_message(client, model, messages, allow_tools):
+    """Print one model message as it arrives. Return its text and tool calls."""
     parts = []
+    calls = {}  # tool calls arrive in pieces, grouped by index
+    with client.chat.completions.create(
+        model=model,
+        messages=messages,
+        temperature=TEMPERATURE,
+        max_completion_tokens=MAX_REPLY_TOKENS,
+        tools=TOOLS,
+        tool_choice="auto" if allow_tools else "none",
+        stream=True,
+    ) as stream:
+        for chunk in stream:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                parts.append(delta.content)
+                print(delta.content, end="", flush=True)
+            for piece in delta.tool_calls or []:
+                call = calls.setdefault(
+                    piece.index, {"id": "", "name": "", "arguments": ""}
+                )
+                call["id"] = piece.id or call["id"]
+                if piece.function:
+                    call["name"] += piece.function.name or ""
+                    call["arguments"] += piece.function.arguments or ""
+    return "".join(parts), list(calls.values())
+
+
+def stream_reply(client, model, history):
+    """Print the reply, running any tools it needs, and return the full text."""
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}, *history[-MAX_HISTORY:]]
+    texts = []
     print("Jarvis: ", end="", flush=True)
     try:
-        with client.chat.completions.create(
-            model=model, messages=messages, stream=True
-        ) as stream:
-            for chunk in stream:
-                text = chunk.choices[0].delta.content if chunk.choices else None
-                if text:
-                    parts.append(text)
-                    print(text, end="", flush=True)
+        for round_number in range(MAX_TOOL_ROUNDS + 1):
+            text, calls = stream_message(
+                client, model, messages, allow_tools=round_number < MAX_TOOL_ROUNDS
+            )
+            if text:
+                texts.append(text)
+            if not calls:
+                break
+            if text:
+                print(" ", end="", flush=True)
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": text,
+                    "tool_calls": [
+                        {
+                            "id": call["id"],
+                            "type": "function",
+                            "function": {
+                                "name": call["name"],
+                                "arguments": call["arguments"] or "{}",
+                            },
+                        }
+                        for call in calls
+                    ],
+                }
+            )
+            for call in calls:
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call["id"],
+                        "content": run_tool(call["name"], call["arguments"]),
+                    }
+                )
     finally:
         print("\n")
-    return "".join(parts)
+    return " ".join(texts)
 
 
 def main():
