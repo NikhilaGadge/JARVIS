@@ -23,6 +23,18 @@ def reply(url, **options):
     )
 
 
+def day_chart(closes, times):
+    """Return a chart as Yahoo does, for a trading day from 1000 to 2000."""
+    return {
+        "meta": {
+            "chartPreviousClose": 95,
+            "currentTradingPeriod": {"regular": {"start": 1000, "end": 2000}},
+        },
+        "timestamp": times,
+        "indicators": {"quote": [{"close": closes}]},
+    }
+
+
 class MarketsTest(unittest.TestCase):
     def setUp(self):
         patcher = patch.dict(markets._latest, clear=True)
@@ -68,6 +80,25 @@ class MarketsTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ToolError, "could not be reached"):
             self.get(changed)
+
+    def test_the_line_skips_gaps_and_covers_the_day_so_far(self):
+        line = markets.day_line(day_chart([100, None, 110], [1000, 1250, 1500]))
+        self.assertEqual(
+            line, {"values": [100, 110], "previous_close": 95, "progress": 0.5}
+        )
+
+    def test_there_is_no_line_without_enough_values(self):
+        for chart in (day_chart([100], [1000]), day_chart([], []), {"meta": {}}):
+            with self.subTest(chart):
+                self.assertIsNone(markets.day_line(chart))
+
+    def test_a_missing_line_does_not_hide_the_value(self):
+        index = self.get(reply)["indices"][0]
+        self.assertIsNone(index["line"])
+        self.assertEqual(index["value"], 7000.5)
+
+    def test_the_model_is_not_sent_the_line(self):
+        self.assertNotIn("line", self.overview(reply)[0]["indices"][0])
 
     def overview(self, answer):
         with patch.object(markets.httpx, "get", side_effect=answer) as get:

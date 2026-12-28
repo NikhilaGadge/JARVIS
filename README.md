@@ -18,7 +18,7 @@ Jarvis uses a simple agent loop: he picks his own tools, reads the results and d
 - **Weather** for any city, for today and the next two days.
 - **Calendar.** Reads today's Apple Calendar events.
 - **Job search.** Summarises a Google Sheets tracker: new jobs, rejections, replies, and the open jobs that fit you best.
-- **Markets.** Shows the S&P 500, DAX and Nifty 50, and looks up any listed company you ask about.
+- **Markets.** Shows the S&P 500, DAX and Nifty 50 with a small chart of the day, and looks up any listed company you ask about.
 - **To-do list.** Counts the open tasks in the same sheet and names the first three.
 - **Morning brief** that puts all of this together as a short conversation, worded afresh each time.
 
