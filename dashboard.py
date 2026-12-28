@@ -15,6 +15,7 @@ from apple_calendar import get_todays_events
 from conversation import Conversation
 from errors import ToolError
 from job_search import get_job_search_summary
+from markets import get_markets
 from todo import get_open_tasks
 from tools import get_weather
 
@@ -74,6 +75,9 @@ class Api:
 
     def jobs(self):
         return result_of(get_job_search_summary)
+
+    def markets(self):
+        return result_of(get_markets)
 
     def _send_events(self):
         while True:

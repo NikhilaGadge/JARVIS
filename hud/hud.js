@@ -126,6 +126,34 @@ function renderJobs(jobs) {
   );
 }
 
+/** Say when a value is from: the time today, or the date before that. */
+function whenOf(timestamp) {
+  const when = new Date(timestamp * 1000);
+  return when.toDateString() === new Date().toDateString()
+    ? when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+    : when.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+function renderMarkets({ indices, warning }) {
+  const rows = indices.map(({ name, value, change_percent: change, timestamp }) => {
+    if (value === undefined) {
+      return make("index", make("", name), make("dim", "No data"));
+    }
+    const rounded = Number(change.toFixed(2));
+    const direction = rounded > 0 ? "up" : rounded < 0 ? "down" : "dim";
+    const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "";
+    return make(
+      "index",
+      make("", name, make("dim", whenOf(timestamp))),
+      make("", value.toLocaleString("en-GB", {
+        minimumFractionDigits: 2, maximumFractionDigits: 2,
+      })),
+      make(`change ${direction}`, `${sign}${Math.abs(rounded).toFixed(2)}%`),
+    );
+  });
+  fill("markets", ...rows, ...(warning ? [make("dim", warning)] : []));
+}
+
 const conversation = document.getElementById("conversation");
 const talkButton = document.getElementById("talk");
 const messageBox = document.getElementById("message");
@@ -257,6 +285,7 @@ function start() {
     problemIn("tasks")(problem);
   });
   keepUpdated("jobs", 10, renderJobs, problemIn("jobs"));
+  keepUpdated("markets", 5, renderMarkets, problemIn("markets"));
 }
 
 tick();

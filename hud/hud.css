@@ -172,6 +172,40 @@ h2 {
   text-shadow: 0 0 12px var(--blue);
 }
 
+/* Always whole. The job list above it scrolls if space runs out. */
+.markets {
+  flex: none;
+}
+
+.index {
+  display: grid;
+  grid-template-columns: 1fr auto 50px;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.index .dim {
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.change {
+  text-align: right;
+}
+
+.up {
+  color: #5cf0a0;
+}
+
+.down {
+  color: #ff7a7a;
+}
+
 /* Starts just below the ring and shows the last few lines. */
 #conversation {
   position: fixed;

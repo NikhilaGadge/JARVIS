@@ -97,6 +97,7 @@ Jarvis has no server of its own, but it relies on online services:
 | **Groq** (chat and speech recognition) | Your messages, your push-to-talk recordings, and your name, nickname and city. When you ask about them, also today's event titles and times, and a job summary with company names, statuses, fit scores and totals. The brief sends the same details plus your first three open tasks, without links, email addresses or phone numbers. It then stays part of the conversation, so it is sent with your next messages. |
 | **Microsoft** (online voice) | The text of everything Jarvis says aloud. That includes your nickname, and any events, tasks and companies it mentions. |
 | **Open-Meteo** (weather) | The city you ask about. |
+| **Yahoo Finance** (dashboard markets) | Nothing personal, only which three indices to look up. |
 | **Apple and Google** | Your login details, to read your own calendar and sheet. |
 
 Groq doesn't receive your sheet's notes or links, or your passwords and Google key.
@@ -129,6 +130,7 @@ Groq's free plan limits requests per minute and per day. A brief takes about fiv
 | `sheets.py` | Reads the Google Sheet |
 | `talk.py` | Typing, recording and speech recognition |
 | `voice.py` | Spoken replies |
+| `markets.py` | Stock market indices |
 | `levels.py` | Sound levels and frequencies for the ring |
 
 Speech uses [edge-tts](https://github.com/rany2/edge-tts), an unofficial way to reach Microsoft Edge's online voices, so it could stop working one day.

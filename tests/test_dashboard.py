@@ -9,6 +9,7 @@ SOURCES = {
     "events": "get_todays_events",
     "tasks": "get_open_tasks",
     "jobs": "get_job_search_summary",
+    "markets": "get_markets",
 }
 
 
