@@ -11,7 +11,8 @@
 
 body {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 28px;
   height: 100vh;
   padding: 28px 36px;
   overflow: hidden;
@@ -50,12 +51,90 @@ header {
 
 main {
   display: grid;
+  grid-template-columns: 26% minmax(0, 1fr) 26%;
+  gap: 28px;
   min-height: 0;
-  place-items: center;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+}
+
+/* Panels are as tall as their content, and scroll when space runs out. */
+section {
+  display: flex;
+  flex-direction: column;
+  min-height: 90px;
+  padding: 14px 16px;
+  border: 1px solid #12465c;
+  border-top-color: var(--blue);
+  background: linear-gradient(#5fd4ff1a, #5fd4ff05 60px);
+}
+
+/* The to-do list gives way first, so today's events stay in view. */
+.today {
+  flex: none;
+  max-height: 45%;
+}
+
+h2 {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.content {
+  min-height: 0;
+  overflow-y: auto;
+  color: var(--bright);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  scrollbar-color: #1c6480 transparent;
+  scrollbar-width: thin;
+  text-transform: none;
+}
+
+.content .dim {
+  font-size: 13px;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.row .label {
+  flex: none;
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats {
+  margin: 2px 0 10px;
+}
+
+.stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.number {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px var(--blue);
 }
 
 #ring {
-  width: min(62vh, 60vw);
+  place-self: center;
+  width: min(62vh, 100%);
   overflow: visible;
   filter: drop-shadow(0 0 8px #1fa8e0);
 }

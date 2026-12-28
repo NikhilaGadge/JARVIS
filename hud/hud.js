@@ -1,9 +1,20 @@
 const MINUTE = 60 * 1000;
-const WEATHER_EVERY = 15 * MINUTE;
 const RETRY_AFTER = MINUTE;
 
 function show(id, text) {
   document.getElementById(id).textContent = text;
+}
+
+/** Make an element holding text or other elements. Text is never read as HTML. */
+function make(className, ...children) {
+  const element = document.createElement("div");
+  element.className = className;
+  element.append(...children);
+  return element;
+}
+
+function fill(id, ...children) {
+  document.getElementById(id).replaceChildren(...children);
 }
 
 function tick() {
@@ -16,29 +27,115 @@ function tick() {
   setTimeout(tick, 1000 - now.getMilliseconds());
 }
 
-async function updateWeather() {
-  let weather;
+/** Keep one part of the page up to date. A problem only affects that part. */
+async function keepUpdated(source, minutes, render, renderProblem) {
+  let failed = false;
   try {
-    weather = await pywebview.api.weather();
-  } catch {
-    weather = { error: "The weather could not be read." };
+    const data = await pywebview.api[source]();
+    failed = Boolean(data.error);
+    if (failed) {
+      renderProblem(data.error);
+    } else {
+      render(data);
+    }
+  } catch (error) {
+    console.error(source, error);
+    failed = true;
+    renderProblem("Something went wrong. I'll try again shortly.");
   }
-  if (weather.error) {
-    show("temperature", "--");
-    show("conditions", weather.error);
-    show("forecast", "");
-  } else {
-    const rain = weather.rain_chance_percent;
-    show("temperature", `${weather.now.temperature_c}°C`);
-    show("conditions", `${weather.now.conditions} · ${weather.city}`);
-    show(
-      "forecast",
-      `High ${weather.high_c}° · Low ${weather.low_c}°` +
-        (rain === null ? "" : ` · Rain ${rain}%`),
-    );
+  setTimeout(
+    () => keepUpdated(source, minutes, render, renderProblem),
+    failed ? RETRY_AFTER : minutes * MINUTE,
+  );
+}
+
+function renderWeather(weather) {
+  const rain = weather.rain_chance_percent;
+  show("temperature", `${weather.now.temperature_c}°C`);
+  show("conditions", `${weather.now.conditions} · ${weather.city}`);
+  show(
+    "forecast",
+    `High ${weather.high_c}° · Low ${weather.low_c}°` +
+      (rain === null ? "" : ` · Rain ${rain}%`),
+  );
+}
+
+function renderWeatherProblem(problem) {
+  show("temperature", "--");
+  show("conditions", problem);
+  show("forecast", "");
+}
+
+function eventTime(event) {
+  if (event.all_day) {
+    return "All day";
   }
-  setTimeout(updateWeather, weather.error ? RETRY_AFTER : WEATHER_EVERY);
+  if (!event.start) {
+    return `Until ${event.end}`; // started before today
+  }
+  return event.end ? `${event.start}–${event.end}` : event.start;
+}
+
+function renderEvents({ events, warning }) {
+  const rows = events.map((event) =>
+    make("row", make("label", eventTime(event)), make("", event.title)),
+  );
+  if (!rows.length && !warning) {
+    rows.push(make("dim", "Nothing planned"));
+  }
+  if (warning) {
+    rows.push(make("dim", warning));
+  }
+  fill("events", ...rows);
+}
+
+function renderTasks({ open, top }) {
+  show("task-count", open);
+  const rows = top.map((task) => make("row", make("label", "▫"), make("", task)));
+  fill("tasks", ...(rows.length ? rows : [make("dim", "All done")]));
+}
+
+function renderJobs(jobs) {
+  const waiting = jobs.waiting_for_user;
+  const since = new Date(`${jobs.since}T00:00`).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short",
+  });
+  const stats = (...pairs) =>
+    make("stats", ...pairs.map(([label, value]) =>
+      make("stat", make("", label), make("number", value)),
+    ));
+  fill(
+    "jobs",
+    make("dim", `Since ${since}`),
+    stats(
+      ["New jobs", jobs.new_jobs_found],
+      ["New replies", jobs.new_replies.length],
+      ["New rejections", jobs.new_rejections.length],
+    ),
+    make("dim", "In total"),
+    stats(
+      ["Applied", jobs.total_applied],
+      ["Replies to handle", waiting.replies_to_handle.length],
+      ["Ready to send", waiting.ready_to_send.length],
+      ["Good fits open", waiting.good_fit_open_jobs],
+    ),
+    ...(waiting.best_open_jobs.length ? [make("dim", "Best open jobs")] : []),
+    ...waiting.best_open_jobs.map((job) =>
+      make("row", make("label", job.fit), make("", job.company)),
+    ),
+  );
+}
+
+function start() {
+  const problemIn = (id) => (problem) => fill(id, make("dim", problem));
+  keepUpdated("weather", 15, renderWeather, renderWeatherProblem);
+  keepUpdated("events", 10, renderEvents, problemIn("events"));
+  keepUpdated("tasks", 10, renderTasks, (problem) => {
+    show("task-count", "");
+    problemIn("tasks")(problem);
+  });
+  keepUpdated("jobs", 10, renderJobs, problemIn("jobs"));
 }
 
 tick();
-window.addEventListener("pywebviewready", updateWeather);
+window.addEventListener("pywebviewready", start);

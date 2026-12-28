@@ -34,6 +34,11 @@ class TodoTest(unittest.TestCase):
         )
         self.assertNotIn("T-9", str(tasks))
 
+    def test_can_return_every_task(self):
+        with patch.object(todo, "fetch_rows", return_value=ROWS):
+            tasks = todo.get_open_tasks(limit=None)
+        self.assertEqual(len(tasks["top"]), 4)
+
     def test_a_task_that_is_only_a_link(self):
         rows = [["Task", "Done"], ["https://example.com/x", "FALSE"]]
         with patch.object(todo, "fetch_rows", return_value=rows):

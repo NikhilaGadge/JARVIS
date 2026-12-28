@@ -8,20 +8,37 @@ from pathlib import Path
 
 import webview
 
+from apple_calendar import get_todays_events
 from errors import ToolError
+from job_search import get_job_search_summary
+from todo import get_open_tasks
 from tools import get_weather
 
 PAGE = Path(__file__).with_name("hud") / "index.html"
 
 
+def result_of(function, **options):
+    """Return a function's result, or its problem for the page to show."""
+    try:
+        return function(**options)
+    except ToolError as e:
+        return {"error": str(e)}
+
+
 class Api:
-    """What the page may ask for. Everything here is read-only."""
+    """What the page may ask for. None of it changes the calendar or sheet."""
 
     def weather(self):
-        try:
-            return get_weather()
-        except ToolError as e:
-            return {"error": str(e)}
+        return result_of(get_weather)
+
+    def events(self):
+        return result_of(get_todays_events)
+
+    def tasks(self):
+        return result_of(get_open_tasks, limit=None)
+
+    def jobs(self):
+        return result_of(get_job_search_summary)
 
 
 def run():

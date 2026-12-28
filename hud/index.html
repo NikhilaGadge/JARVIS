@@ -19,6 +19,17 @@
   </header>
 
   <main>
+    <div class="column">
+      <section class="today">
+        <h2>Today</h2>
+        <div id="events" class="content"><p class="dim">Checking</p></div>
+      </section>
+      <section>
+        <h2>To-do <span id="task-count" class="dim"></span></h2>
+        <div id="tasks" class="content"><p class="dim">Checking</p></div>
+      </section>
+    </div>
+
     <svg id="ring" viewBox="-200 -200 400 400" role="img" aria-label="Jarvis">
       <!-- pathLength makes each dash pattern repeat exactly around its circle. -->
       <circle class="spin ticks" r="188" pathLength="360" />
@@ -29,6 +40,13 @@
       <circle class="inner" r="100" />
       <text y="7">JARVIS</text>
     </svg>
+
+    <div class="column">
+      <section>
+        <h2>Job search</h2>
+        <div id="jobs" class="content"><p class="dim">Checking</p></div>
+      </section>
+    </div>
   </main>
 
   <script src="hud.js"></script>

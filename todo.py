@@ -57,8 +57,11 @@ def parse_tasks(rows):
     return tasks
 
 
-def get_open_tasks():
-    """Return how many tasks are open and the first few, safe to read aloud."""
+def get_open_tasks(limit=TOP):
+    """Return how many tasks are open and the first few, safe to read aloud.
+
+    A limit of None returns them all.
+    """
     tasks = parse_tasks(fetch_rows("To-Do", "A:Z"))
-    top = [clean(task) or "something saved only as a link" for task in tasks[:TOP]]
+    top = [clean(task) or "something saved only as a link" for task in tasks[:limit]]
     return {"open": len(tasks), "top": top}
