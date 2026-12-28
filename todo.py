@@ -2,6 +2,7 @@
 
 import re
 
+import demo
 from errors import ToolError
 from sheets import fetch_rows
 
@@ -62,6 +63,8 @@ def get_open_tasks(limit=TOP):
 
     A limit of None returns them all.
     """
+    if demo.ACTIVE:
+        return demo.get_open_tasks(limit)
     tasks = parse_tasks(fetch_rows("To-Do", "A:Z"))
     top = [clean(task) or "something saved only as a link" for task in tasks[:limit]]
     return {"open": len(tasks), "top": top}

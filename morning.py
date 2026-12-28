@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
+import demo
 from apple_calendar import get_todays_events
 from config import NICKNAME
 from errors import ToolError
@@ -23,6 +24,7 @@ from tools import get_weather, using
 # The day of the last brief, and recent lines, which are never said twice. The
 # model isn't shown them, because it then imitates them. Lines about events, tasks or jobs are never kept.
 LOG_FILE = Path(__file__).with_name(".brief_log.json")
+_demo_log = {"last_brief": "", "lines": {}}  # used instead of the file in demo mode
 LINES_REMEMBERED = 7
 NAMES_LISTED = 3  # rejections and replies named before 'and 2 more'
 
@@ -140,6 +142,8 @@ def is_faithful(text, line):
 
 
 def load_log():
+    if demo.ACTIVE:
+        return _demo_log
     try:
         log = json.loads(LOG_FILE.read_text(encoding="utf-8"))
         lines = {
@@ -152,6 +156,9 @@ def load_log():
 
 
 def save_log(log):
+    if demo.ACTIVE:
+        _demo_log.update(log)
+        return
     try:
         LOG_FILE.write_text(json.dumps(log, ensure_ascii=False), encoding="utf-8")
     except OSError:

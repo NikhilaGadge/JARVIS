@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from urllib.parse import quote
 
+import demo
 from errors import ToolError
 
 SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
@@ -12,6 +13,7 @@ VALUES_URL = "https://sheets.googleapis.com/v4/spreadsheets/{}/values/{}"
 
 def fetch_rows(tab, columns):
     """Return the rows of one tab, such as fetch_rows('Jobs', 'A:R')."""
+    demo.forbid_real_data()
     key_file = os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE", "").strip()
     sheet_id = os.getenv("JOB_SHEET_ID", "").strip()
     if not (key_file and sheet_id):

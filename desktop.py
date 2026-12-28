@@ -7,8 +7,13 @@ import sys
 from ctypes import wintypes
 from pathlib import Path
 
-TITLE = "Jarvis"
+import demo
+
+# The demo has a name of its own, so opening it never brings up the real Jarvis.
+TITLE = "Jarvis Demo" if demo.ACTIVE else "Jarvis"
+APP = "JarvisDemo" if demo.ACTIVE else "JarvisDashboard"
 FOLDER = Path(__file__).parent
+LOG_FILE = FOLDER / (".demo.log" if demo.ACTIVE else ".dashboard.log")
 ICON = FOLDER / "hud" / "jarvis.ico"
 
 DARK_MODE, BORDER_COLOUR, CAPTION_COLOUR, TEXT_COLOUR = 20, 34, 35, 36
@@ -29,7 +34,7 @@ user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 
 def already_open():
     """Bring the dashboard to the front if it is open, and say whether it was."""
-    kernel32.CreateMutexW(None, False, "JarvisDashboard")  # kept until Jarvis exits
+    kernel32.CreateMutexW(None, False, APP)  # kept until Jarvis exits
     if ctypes.get_last_error() != ALREADY_EXISTS:
         return False
     window = user32.FindWindowW(None, TITLE)
@@ -43,7 +48,7 @@ def already_open():
 def be_an_app():
     """Give Jarvis his own place on the taskbar, instead of Python's."""
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-        ctypes.c_wchar_p("Jarvis.Dashboard")
+        ctypes.c_wchar_p("Jarvis.Demo" if demo.ACTIVE else "Jarvis.Dashboard")
     )
 
 
@@ -62,9 +67,7 @@ def colour_title_bar(handle):
 
 def keep_log():
     """Write messages to a file, as there is no console to show them."""
-    sys.stdout = sys.stderr = open(
-        FOLDER / ".dashboard.log", "w", encoding="utf-8", buffering=1
-    )
+    sys.stdout = sys.stderr = open(LOG_FILE, "w", encoding="utf-8", buffering=1)
     logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
 
 
@@ -84,8 +87,10 @@ def create_shortcut():
     shortcut.Arguments = (
         f'run --quiet --no-project --python "{sys.executable}" "{FOLDER / "jarvis.py"}"'
     )
+    if demo.ACTIVE:
+        shortcut.Arguments += " --hud --demo"
     shortcut.WorkingDirectory = str(FOLDER)
     shortcut.IconLocation = str(ICON)
-    shortcut.Description = "Open Jarvis"
+    shortcut.Description = f"Open {TITLE}"
     shortcut.Save()
     return path

@@ -5,6 +5,7 @@ import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import demo
 from errors import ToolError
 from sheets import fetch_rows
 
@@ -214,6 +215,8 @@ def get_job_search_summary():
 
 def get_job_search():
     """Return the summary along with every job still open."""
+    if demo.ACTIVE:
+        return demo.get_job_search()  # without touching the state file
     jobs = parse_jobs(fetch_rows("Jobs", "A:R"))
     today = datetime.now().date()
     baseline = load_baseline(today)

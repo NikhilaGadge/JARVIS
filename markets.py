@@ -5,6 +5,7 @@ delayed, and they could stop working one day.
 """
 
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -29,6 +30,8 @@ COUNTRIES = {"XETRA": "Germany", "NSE": "India", "BSE": "India"}
 CURRENCIES = {"GBp": "British pence"}  # not pounds, which is easily misread
 
 _latest = {}  # the last good reading of each index, for when Yahoo is down
+_checked = None  # when they were last asked for
+FRESH_SECONDS = 600  # the dashboard asks more often than this while it is open
 
 
 def fetch(url, params):
@@ -54,6 +57,7 @@ def fetch_index(symbol):
 
 def get_markets():
     """Return each index in order. One that can't be read has its last values."""
+    global _checked
 
     def read(name):
         try:
@@ -66,10 +70,46 @@ def get_markets():
         fresh = list(pool.map(read, INDICES))
     if not _latest:
         raise ToolError("The market data could not be reached.")
+    _checked = time.monotonic()
     result = {"indices": [{"name": name, **_latest.get(name, {})} for name in INDICES]}
     if not all(fresh):
         result["warning"] = "Some values could not be updated."
     return result
+
+
+def get_market_overview():
+    """Return the dashboard's indices for Jarvis to read out, with their dates.
+
+    What the dashboard has loaded is used again. Yahoo is only asked when that
+    is old or incomplete, as in the terminal, where nothing keeps it up to date.
+    """
+    if (
+        _checked is None
+        or len(_latest) < len(INDICES)
+        or time.monotonic() - _checked > FRESH_SECONDS
+    ):
+        get_markets()
+    indices, dates = [], {}
+    for name in INDICES:
+        if name not in _latest:
+            indices.append({"name": name, "problem": "No data right now."})
+            continue
+        latest = _latest[name]
+        when = datetime.fromtimestamp(latest["timestamp"])
+        day = f"{when:%A} {when.day} {when:%B}"
+        dates.setdefault(day, []).append(name)
+        indices.append({
+            "name": name,
+            "points": round(latest["value"], 2),
+            "change_on_that_day_percent": round(latest["change_percent"], 2) + 0.0,
+            "figures_from": f"{day}, {when:%H:%M}",
+        })
+    # Spelled out, because smaller models overlook a date by itself.
+    days = "; ".join(f"{' and '.join(names)} from {day}" for day, names in dates.items())
+    return {
+        "indices": indices,
+        "you_must_mention": f"Say which day the figures are from: {days}.",
+    }
 
 
 def plain_name(name):

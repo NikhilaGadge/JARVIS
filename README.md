@@ -90,12 +90,20 @@ You need Windows, [uv](https://docs.astral.sh/uv/getting-started/installation/) 
 | `jarvis.cmd` | Opens the window |
 | `jarvis.cmd --text` | Chats in the terminal instead |
 | `jarvis.cmd --shortcut` | Puts an icon on the desktop |
+| `jarvis.cmd --hud --demo` | Opens the window with invented data |
+| `jarvis.cmd --shortcut --demo` | Puts a "Jarvis Demo" icon on the desktop |
 
 In the window, hold Space or the Talk button to speak, or type a message. Interrupt stops Jarvis mid-sentence. If Jarvis can't start, the reason is in `.dashboard.log`.
 
 The brief starts by itself the first time you open Jarvis each day. Say "later" to the brief or the job update and you can ask for it at any time.
 
 In the chat, `/morning` starts the brief again, or skips straight to it once Jarvis has greeted you, `/reset` clears the conversation and `/exit` quits. In the terminal, press Enter to stop Jarvis talking.
+
+### Demo mode
+
+Demo mode is for recording or showing Jarvis without giving away your own day. The name, city, calendar, to-do list and job search come from `demo_data.json`, which you can edit. The weather and markets are real. You still need a Groq key.
+
+From `.env`, it uses only the two Groq settings. It never contacts your calendar or sheet, and leaves the files Jarvis keeps about you alone. If `demo_data.json` is missing or incomplete, Jarvis shows an error and doesn't start. Every start is a fresh one, so the brief is offered each time.
 
 ### Job tracker (optional)
 
@@ -125,7 +133,7 @@ Groq doesn't receive the sheet's notes or links, or your passwords and Google ke
 
 If you don't want calendar or job details sent to Groq and Microsoft, leave those settings blank. There is no setting yet to turn off the online voice. The Windows voice only takes over when the online one fails.
 
-On your computer, `.env` holds your passwords, `.job_state.json` remembers your job tracker between checks and `.brief_log.json` remembers the day of your last brief and some recent lines, but no events, tasks or jobs. `.hud_settings.json` remembers whether the graph is on, and `.dashboard.log` holds any problems since the window was last opened. They are plain text, and Git ignores them all.
+On your computer, `.env` holds your passwords, `.job_state.json` remembers your job tracker between checks and `.brief_log.json` remembers the day of your last brief and some recent lines, but no events, tasks or jobs. `.hud_settings.json` remembers whether the graph is on, and `.dashboard.log` holds any problems since the window was last opened (`.demo.log` in demo mode). They are plain text, and Git ignores them all.
 
 ## How it works
 
@@ -145,6 +153,7 @@ Groq's free plan limits requests per minute and per day. A brief takes about fiv
 | `conversation.py` | Talking to Jarvis from the window |
 | `desktop.py` | Title bar, icon and desktop shortcut |
 | `config.py` | Your name, nickname and city, from `.env` |
+| `demo.py`, `demo_data.json` | Demo mode and its invented data |
 | `tools.py` | Tools the model can use, and the weather |
 | `morning.py` | Morning brief |
 | `apple_calendar.py` | Today's events, from iCloud |
@@ -166,7 +175,7 @@ Speech uses [edge-tts](https://github.com/rany2/edge-tts), an unofficial way to 
 uv run python -m unittest
 ```
 
-The tests cover the brief, the conversation, the dashboard, the markets, the to-do list and the job summary. They use invented data and need no accounts or internet connection.
+The tests cover the brief, the conversation, the dashboard, the markets, the to-do list, the job summary and the privacy of demo mode. They use invented data and need no accounts or internet connection.
 
 ## What's next
 

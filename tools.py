@@ -11,7 +11,7 @@ from apple_calendar import get_todays_events
 from config import DEFAULT_CITY
 from errors import ToolError
 from job_search import get_job_search_summary
-from markets import get_stock_report
+from markets import get_market_overview, get_stock_report
 
 DAYS = ("today", "tomorrow", "day_after_tomorrow")
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
@@ -112,6 +112,7 @@ FUNCTIONS = {
     "get_weather": get_weather,
     "get_todays_events": get_todays_events,
     "get_job_search_summary": get_job_search_summary,
+    "get_market_overview": get_market_overview,
     "get_stock_report": get_stock_report,
 }
 
@@ -177,12 +178,26 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "get_market_overview",
+            "description": (
+                "Get the stock market figures on the user's dashboard: the S&P 500, "
+                "DAX and Nifty 50, with each one's change and date. Use it when the "
+                "user asks about the markets in general, never your own memory. "
+                "Give every index's level and change, and the day they are from. "
+                "Give no predictions, and no advice on investing."
+            ),
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "get_stock_report",
             "description": (
                 "Get the share price of any listed company, or the level of a stock "
                 "market index such as the DAX, and how it has changed over a day, "
-                "30 days and a year. Use it whenever the user asks how a company or a "
-                "market is doing, never your own memory. Give the price and two changes at "
+                "30 days and a year. Use it whenever the user asks how a company or one "
+                "particular index is doing, never your own memory. Give the price and two changes at "
                 "most, unless they want more. If the result is a different company "
                 "from the one they asked about, say so, but don't guess who owns "
                 "whom. Give no advice on buying or selling."

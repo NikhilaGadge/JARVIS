@@ -1,0 +1,31 @@
+{
+  "name": "Sam",
+  "city": "London",
+  "events": [
+    {"title": "Dentist", "start": "10:00", "end": "10:30"},
+    {"title": "Coffee with Alex", "start": "15:00", "end": "16:00"},
+    {"title": "Pottery class", "start": "18:30", "end": "20:00"}
+  ],
+  "tasks": [
+    "Ring the plumber",
+    "Finish the pottery essay",
+    "Buy Alex a present",
+    "Water the plants",
+    "Return library books",
+    "Book train tickets"
+  ],
+  "jobs": {
+    "since_days_ago": 1,
+    "new_jobs_found": 4,
+    "total_applied": 12,
+    "new_rejections": [],
+    "new_replies": ["Hooli"],
+    "replies_to_handle": ["Hooli (Interview)"],
+    "ready_to_send": ["Acme"],
+    "open_jobs": [
+      {"title": "Data Analyst", "company": "Acme", "fit": 9, "found_days_ago": 1},
+      {"title": "Reporting Analyst", "company": "Globex", "fit": 8, "found_days_ago": 1},
+      {"title": "Business Analyst", "company": "Initech", "fit": 7.5, "found_days_ago": 3}
+    ]
+  }
+}

@@ -6,6 +6,7 @@ import traceback
 
 from groq import AuthenticationError
 
+import demo
 from chat import Chat
 from errors import ToolError
 from levels import MICROPHONE, SPEAKERS, SoundMeter
@@ -31,6 +32,8 @@ def word_status_lines(ask):
 
     Groq allows few free requests a day, so earlier wordings are soon reused.
     """
+    if demo.ACTIVE:  # it remembers no wordings, so every launch would cost a request
+        return {name: plain for name, (_, plain) in STATUS_LINES.items()}
     earlier = load_log()["lines"]
     if all(len(earlier.get(name, [])) >= STATUS_VARIETY for name in STATUS_LINES):
         return {name: random.choice(earlier[name]) for name in STATUS_LINES}
