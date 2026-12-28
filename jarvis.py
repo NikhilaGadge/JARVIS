@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from groq import APIConnectionError, APIError, AuthenticationError, Groq, GroqError
 
 from morning import briefing
+from talk import read_message
 from tools import TOOLS, run_tool
 from voice import Voice
 
@@ -160,13 +161,19 @@ def main():
     print(f"Jarvis: {welcome}")
     print(
         "(/morning gives your briefing, /reset clears the conversation, "
-        "/exit quits, Enter stops speech)\n"
+        "/exit quits, Enter stops speech)"
+    )
+    print(
+        "(To talk, hold Space on an empty line, speak, then let go. "
+        "Or just type.)\n"
     )
     voice.say(welcome)
 
     while True:
         try:
-            user_input = input("You: ").strip()
+            user_input = read_message(client, on_talk=voice.stop)
+        except AuthenticationError:
+            sys.exit("Groq rejected the API key. Check GROQ_API_KEY in .env.")
         except (EOFError, KeyboardInterrupt):
             print("\nJarvis: Goodbye.")
             voice.say("Goodbye.")

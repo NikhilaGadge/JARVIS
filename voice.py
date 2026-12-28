@@ -119,7 +119,7 @@ class Voice:
         self._notice = None  # problem to report at the next safe moment
         self._reported = set()
         # Quitting mid-sentence can leave an audio file behind; clear old ones.
-        for old in Path(tempfile.gettempdir()).glob("jarvis-*.mp3"):
+        for old in Path(tempfile.gettempdir()).glob("jarvis-*.*"):
             try:
                 old.unlink()
             except OSError:
