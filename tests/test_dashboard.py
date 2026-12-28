@@ -3,12 +3,13 @@ from unittest.mock import patch
 
 import dashboard
 from errors import ToolError
+from tools import FUNCTIONS
 
 SOURCES = {
     "weather": "get_weather",
     "events": "get_todays_events",
     "tasks": "get_open_tasks",
-    "jobs": "get_job_search_summary",
+    "jobs": "get_job_search",
     "markets": "get_markets",
 }
 
@@ -27,10 +28,15 @@ class ApiTest(unittest.TestCase):
             with (
                 self.subTest(method),
                 patch.object(dashboard, function, side_effect=ToolError("No signal.")),
+                self.assertLogs(level="WARNING"),
             ):
                 self.assertEqual(
                     getattr(dashboard.Api(), method)(), {"error": "No signal."}
                 )
+
+    def test_lists_the_tools_the_model_can_call(self):
+        names = [tool["name"] for tool in dashboard.Api().tools()]
+        self.assertEqual(names, list(FUNCTIONS))
 
     def test_asks_for_every_task(self):
         with patch.object(dashboard, "get_open_tasks") as get_open_tasks:

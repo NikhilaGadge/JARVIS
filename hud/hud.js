@@ -28,7 +28,7 @@ function tick() {
 }
 
 /** Keep one part of the page up to date. A problem only affects that part. */
-async function keepUpdated(source, minutes, render, renderProblem) {
+async function keepUpdated(source, minutes, render, renderProblem, inGraph = false) {
   let failed = false;
   try {
     const data = await pywebview.api[source]();
@@ -37,6 +37,9 @@ async function keepUpdated(source, minutes, render, renderProblem) {
       renderProblem(data.error);
     } else {
       render(data);
+      if (inGraph) {
+        graph.update(source, data);
+      }
     }
   } catch (error) {
     console.error(source, error);
@@ -279,13 +282,14 @@ function start() {
   pywebview.api.start();
   const problemIn = (id) => (problem) => fill(id, make("dim", problem));
   keepUpdated("weather", 15, renderWeather, renderWeatherProblem);
-  keepUpdated("events", 10, renderEvents, problemIn("events"));
+  keepUpdated("events", 10, renderEvents, problemIn("events"), true);
   keepUpdated("tasks", 10, renderTasks, (problem) => {
     show("task-count", "");
     problemIn("tasks")(problem);
-  });
-  keepUpdated("jobs", 10, renderJobs, problemIn("jobs"));
+  }, true);
+  keepUpdated("jobs", 10, renderJobs, problemIn("jobs"), true);
   keepUpdated("markets", 5, renderMarkets, problemIn("markets"));
+  pywebview.api.tools().then((tools) => graph.update("tools", tools));
 }
 
 tick();

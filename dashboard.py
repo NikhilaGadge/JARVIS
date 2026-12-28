@@ -5,6 +5,7 @@ nothing for other devices to connect to.
 """
 
 import json
+import logging
 import queue
 import threading
 from pathlib import Path
@@ -14,10 +15,10 @@ import webview
 from apple_calendar import get_todays_events
 from conversation import Conversation
 from errors import ToolError
-from job_search import get_job_search_summary
+from job_search import get_job_search
 from markets import get_markets
 from todo import get_open_tasks
-from tools import get_weather
+from tools import TOOLS, get_weather
 
 PAGE = Path(__file__).with_name("hud") / "index.html"
 
@@ -27,6 +28,7 @@ def result_of(function, **options):
     try:
         return function(**options)
     except ToolError as e:
+        logging.warning("Skipped on the dashboard: %s", e)
         return {"error": str(e)}
 
 
@@ -74,10 +76,17 @@ class Api:
         return result_of(get_open_tasks, limit=None)
 
     def jobs(self):
-        return result_of(get_job_search_summary)
+        return result_of(get_job_search)
 
     def markets(self):
         return result_of(get_markets)
+
+    def tools(self):
+        """Name the tools the model can really call."""
+        return [
+            {key: tool["function"][key] for key in ("name", "description")}
+            for tool in TOOLS
+        ]
 
     def _send_events(self):
         while True:
