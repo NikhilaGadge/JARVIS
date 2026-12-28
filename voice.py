@@ -23,6 +23,8 @@ VOICE = "en-GB-RyanNeural"
 ONLINE_TIMEOUT = 8  # seconds to wait for one sentence before going offline
 FETCHERS = 2  # sentences fetched at once, to stay ahead of the one playing
 
+PAUSE = 0.25  # seconds kept after a sentence; the files end in a long silence
+TICKS_PER_SECOND = 10_000_000  # the unit edge-tts gives times in
 MIN_SENTENCE = 12  # characters; anything shorter joins the next sentence
 SENTENCE_END = re.compile(r"""[.!?…]+["'”’)]*\s+|\n+""")
 # Full stops that don't end a sentence, such as in 'Dr. Who', '5 a.m. sharp'.
@@ -47,15 +49,21 @@ ASYNC, PURGE, NOT_XML = 1, 2, 16
 
 
 async def fetch_audio(text, wanted):
-    """Return spoken text as MP3 data, giving up early once wanted() is false."""
-    audio = bytearray()
-    async with contextlib.aclosing(edge_tts.Communicate(text, VOICE).stream()) as stream:
+    """Return spoken text as MP3 data, and the second at which its last word ends.
+
+    Gives up early once wanted() is false.
+    """
+    audio, end = bytearray(), 0
+    speech = edge_tts.Communicate(text, VOICE, boundary="WordBoundary")
+    async with contextlib.aclosing(speech.stream()) as stream:
         async for chunk in stream:
             if not wanted():
                 break
             if chunk["type"] == "audio":
                 audio += chunk["data"]
-    return bytes(audio)
+            else:
+                end = (chunk["offset"] + chunk["duration"]) / TICKS_PER_SECOND
+    return bytes(audio), end
 
 
 def mci(command):
@@ -67,8 +75,8 @@ def mci(command):
     return result.value
 
 
-def play_mp3(audio, cancelled, on_start):
-    """Play MP3 data, returning when it ends or is cancelled."""
+def play_mp3(audio, end, cancelled, on_start):
+    """Play MP3 data up to a given second, or until cancelled."""
     alias = f"jarvis{uuid.uuid4().hex}"
     fd, path = tempfile.mkstemp(suffix=".mp3", prefix="jarvis-")
     try:
@@ -76,7 +84,10 @@ def play_mp3(audio, cancelled, on_start):
             f.write(audio)
         mci(f'open "{path}" type mpegvideo alias {alias}')
         try:
-            mci(f"play {alias}")
+            mci(f"set {alias} time format milliseconds")
+            length = int(mci(f"status {alias} length"))
+            stop_at = min(round((end + PAUSE) * 1000), length) if end else length
+            mci(f"play {alias} to {stop_at}")
             on_start()
             while (
                 not cancelled.wait(0.02) and mci(f"status {alias} mode") == "playing"
@@ -135,6 +146,7 @@ class Clip:
     def __init__(self, text):
         self.text = text
         self.audio = None
+        self.end = 0  # when the last word ends, in seconds
         self.problem = None
         self.ready = threading.Event()
 
@@ -215,7 +227,7 @@ class Speech:
     def _fetch_all(self):
         while (clip := self._to_fetch.get()) and self._wanted():
             try:
-                clip.audio = asyncio.run(
+                clip.audio, clip.end = asyncio.run(
                     asyncio.wait_for(
                         fetch_audio(clip.text, self._wanted), ONLINE_TIMEOUT
                     )
@@ -249,7 +261,7 @@ class Speech:
             try:
                 if not clip.audio:
                     raise clip.problem or TimeoutError()
-                play_mp3(clip.audio, self._cancelled, on_start)
+                play_mp3(clip.audio, clip.end, self._cancelled, on_start)
                 return
             except Exception as e:
                 if self._cancelled.is_set():

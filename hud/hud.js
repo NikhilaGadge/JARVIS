@@ -163,6 +163,7 @@ const receivers = {
   state(event) {
     ({ state, ready } = event);
     document.body.dataset.state = state;
+    ring.setState(state);
     show("status", statusLines[state]);
     talkButton.disabled = !ready && !talking;
     document.getElementById("send").disabled = !ready;
@@ -172,6 +173,10 @@ const receivers = {
 
 /** Called by Python whenever something happens in the conversation. */
 function receive(event) {
+  if (event.type === "sound") {
+    ring.hear(event.bands); // many times a second, so kept short
+    return;
+  }
   const { scrollHeight, scrollTop, clientHeight } = conversation;
   const atEnd = scrollHeight - scrollTop - clientHeight < 40;
   receivers[event.type](event);

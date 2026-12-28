@@ -1,3 +1,5 @@
+import array
+import math
 import threading
 import unittest
 from unittest.mock import MagicMock, patch
@@ -7,6 +9,7 @@ from groq import APIConnectionError, AuthenticationError, RateLimitError
 
 import chat
 import conversation
+import levels
 import talk
 import voice
 from errors import ToolError
@@ -72,6 +75,9 @@ class ConversationTest(unittest.TestCase):
         self.events = []
         patcher = patch.object(conversation, "Voice")
         self.voice = patcher.start().return_value
+        self.addCleanup(patcher.stop)
+        patcher = patch.object(conversation, "SoundMeter")
+        self.meter = patcher.start().return_value
         self.addCleanup(patcher.stop)
         self.close = MagicMock()
         self.talk = conversation.Conversation(self.events.append, self.close)
@@ -144,6 +150,19 @@ class ConversationTest(unittest.TestCase):
         message, _, spoken = self.chat.send.call_args[0]
         self.assertEqual((message, spoken), ("Hi", True))
 
+    def test_the_ring_follows_whoever_is_talking(self):
+        def followed():
+            return self.meter.follow.call_args[0][0]
+
+        self.talk._set_activity("listening")
+        self.assertEqual(followed(), levels.MICROPHONE)
+        self.talk._set_activity("thinking")
+        self.assertIsNone(followed())
+        self.talk._voice_changed("speaking")
+        self.assertEqual(followed(), levels.SPEAKERS)
+        self.talk._voice_changed("silent")
+        self.assertIsNone(followed())
+
     def test_exit_closes_the_window(self):
         self.talk.send("/exit")
         self.close.assert_called_once_with()
@@ -181,9 +200,9 @@ class VoiceTest(unittest.TestCase):
         async def fetch(text, wanted):
             if self.fetch_problem:
                 raise self.fetch_problem
-            return text.encode()
+            return text.encode(), 1.5
 
-        def play(audio, cancelled, on_start):
+        def play(audio, end, cancelled, on_start):
             on_start()
             self.played.append(audio.decode())
             self.playing.set()
@@ -255,6 +274,39 @@ class VoiceTest(unittest.TestCase):
             voice.split_sentences("He said \u201cgood grief.\u201d Then he left. Now"),
             (["He said \u201cgood grief.\u201d", "Then he left."], "Now"),
         )
+
+
+class SoundTest(unittest.TestCase):
+    def tone(self, frequency, volume=6000):
+        return array.array("h", [
+            int(volume * math.sin(2 * math.pi * frequency * i / levels.SAMPLE_RATE))
+            for i in range(levels.WINDOW)
+        ])
+
+    def test_each_pitch_moves_its_own_band(self):
+        for frequency, band in ((150, "low"), (900, "mid"), (4000, "high")):
+            measured = levels.Scale().levels(self.tone(frequency))
+            self.assertEqual(max(measured, key=measured.get), band)
+            self.assertEqual(sorted(measured.values())[:1], [0])
+            self.assertEqual(measured[band], 1)
+
+    def test_louder_is_higher(self):
+        scale = levels.Scale()
+        loud, soft = (scale.levels(self.tone(150, v))["low"] for v in (6000, 1500))
+        self.assertGreater(loud, soft)
+        self.assertGreater(soft, 0)
+
+    def test_silence_and_too_little_sound_are_still(self):
+        for samples in (array.array("h", [0] * 256), array.array("h", [900] * 9)):
+            self.assertEqual(set(levels.Scale().levels(samples).values()), {0})
+
+    def test_adapts_to_a_quiet_microphone(self):
+        scale = levels.Scale()
+        first = scale.levels(self.tone(150, 200))["low"]
+        for _ in range(400):
+            last = scale.levels(self.tone(150, 200))["low"]
+        self.assertGreater(last, first)
+        self.assertEqual(scale.levels(self.tone(150, 1))["low"], 0)
 
 
 class MicrophoneTest(unittest.TestCase):

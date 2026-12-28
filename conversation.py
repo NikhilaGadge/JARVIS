@@ -8,6 +8,7 @@ from groq import AuthenticationError
 
 from chat import Chat
 from errors import ToolError
+from levels import MICROPHONE, SPEAKERS, SoundMeter
 from morning import Line, compose, load_log
 from talk import capture, microphone
 from voice import Voice
@@ -64,6 +65,7 @@ class Conversation:
         self._state_lock = threading.Lock()
         self._activity = None  # 'listening' or 'thinking' during a turn
         self._voice_state = "silent"
+        self._meter = SoundMeter(self._show_sound)
         self._voice = Voice(on_change=self._voice_changed, on_notice=self._notice)
 
     def start(self):
@@ -195,6 +197,9 @@ class Conversation:
             self._activity = activity
         self._show_state()
 
+    def _show_sound(self, bands):
+        self._show({"type": "sound", "bands": bands})
+
     def _show_state(self):
         with self._state_lock:
             if self._voice_state == "speaking":  # perhaps while still writing
@@ -203,6 +208,9 @@ class Conversation:
                 state = self._activity or "thinking"
             else:
                 state = self._activity or "idle"
+            self._meter.follow(
+                {"speaking": SPEAKERS, "listening": MICROPHONE}.get(state)
+            )
             self._show({
                 "type": "state",
                 "state": state if self._chat else "offline",

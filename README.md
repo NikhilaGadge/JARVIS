@@ -129,6 +129,7 @@ Groq's free plan limits requests per minute and per day. A brief takes about fiv
 | `sheets.py` | Reads the Google Sheet |
 | `talk.py` | Typing, recording and speech recognition |
 | `voice.py` | Spoken replies |
+| `levels.py` | Sound levels and frequencies for the ring |
 
 Speech uses [edge-tts](https://github.com/rany2/edge-tts), an unofficial way to reach Microsoft Edge's online voices, so it could stop working one day.
 

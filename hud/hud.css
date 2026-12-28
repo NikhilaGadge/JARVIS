@@ -1,7 +1,15 @@
+/* The ring has the exact centre of the window. Everything else is placed around
+   it, so nothing can push it aside. */
 :root {
   --blue: #5fd4ff;
   --bright: #d8f5ff;
   --dim: #5a94ad;
+
+  --edge: 16px;
+  --bar: 42px;
+  --ring: min(57vh, 44vw); /* across the resting waves */
+  /* Slim enough to stay clear of the loudest waves. */
+  --side: min(270px, (100vw - 1.18 * var(--ring)) / 2 - 2 * var(--edge));
 }
 
 * {
@@ -10,26 +18,72 @@
 }
 
 body {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 22px;
   height: 100vh;
-  padding: 22px 32px;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 55%, #04202e, #000 60%);
+  background: radial-gradient(circle, #04202e, #000 60%);
   color: var(--blue);
-  font: 13px Bahnschrift, "Segoe UI", sans-serif;
-  letter-spacing: 0.16em;
+  font: 12px Bahnschrift, "Segoe UI", sans-serif;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
   text-transform: uppercase;
   cursor: default;
   user-select: none;
 }
 
-header {
+/* Leaves room around the resting ring for loud waves. */
+#ring {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: calc(1.25 * var(--ring));
+  height: calc(1.25 * var(--ring));
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+[data-state="offline"] #ring {
+  opacity: 0.4;
+}
+
+#face {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: calc(0.7 * var(--ring));
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+h1 {
+  color: var(--bright);
+  font-size: calc(0.085 * var(--ring));
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em; /* balances the space after the last letter */
+  text-shadow: 0 0 18px var(--blue);
+}
+
+#status {
+  margin-top: 4px;
+  letter-spacing: 0.1em;
+}
+
+.side {
+  position: fixed;
+  top: var(--edge);
+  bottom: calc(var(--bar) + 2 * var(--edge));
   display: flex;
-  justify-content: space-between;
-  gap: 40px;
-  line-height: 1.6;
+  flex-direction: column;
+  gap: 14px;
+  width: var(--side);
+}
+
+.left {
+  left: var(--edge);
+}
+
+.right {
+  right: var(--edge);
 }
 
 #weather {
@@ -38,7 +92,7 @@ header {
 
 .big {
   color: var(--bright);
-  font-size: 40px;
+  font-size: 36px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
   line-height: 1.2;
@@ -49,26 +103,12 @@ header {
   color: var(--dim);
 }
 
-main {
-  display: grid;
-  grid-template-columns: 26% minmax(0, 1fr) 26%;
-  gap: 28px;
-  min-height: 0;
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-}
-
 /* Panels are as tall as their content, and scroll when space runs out. */
 section {
   display: flex;
   flex-direction: column;
   min-height: 90px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border: 1px solid #12465c;
   border-top-color: var(--blue);
   background: linear-gradient(#5fd4ff1a, #5fd4ff05 60px);
@@ -77,7 +117,7 @@ section {
 /* The to-do list gives way first, so today's events stay in view. */
 .today {
   flex: none;
-  max-height: 28%;
+  max-height: 40%;
 }
 
 h2 {
@@ -132,34 +172,26 @@ h2 {
   text-shadow: 0 0 12px var(--blue);
 }
 
-#face {
-  display: grid;
-  flex: none;
-  gap: 8px;
-  justify-items: center;
-}
-
-#status {
-  color: var(--bright);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-align: center;
-}
-
+/* Starts just below the ring and shows the last few lines. */
 #conversation {
+  position: fixed;
+  top: calc(50vh + 0.55 * var(--ring));
+  bottom: calc(var(--bar) + var(--edge) + 10px);
+  left: 50%;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  padding: 0 14px;
+  gap: 6px;
+  width: min(760px, 100vw - 2 * var(--side) - 4 * var(--edge));
+  padding: 0 8px;
   overflow-y: auto;
   color: var(--bright);
-  font-size: 16px;
+  font-size: 15px;
   letter-spacing: 0.02em;
-  line-height: 1.5;
+  line-height: 1.4;
   scrollbar-color: #1c6480 transparent;
   scrollbar-width: thin;
   text-transform: none;
+  transform: translateX(-50%);
   user-select: text;
 }
 
@@ -170,42 +202,44 @@ h2 {
 }
 
 .message {
-  max-width: 85%;
-  padding: 10px 14px;
-  border-left: 2px solid var(--blue);
-  background: #5fd4ff12;
+  display: grid;
+  flex: none;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: baseline;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-.message.user {
-  align-self: flex-end;
-  border-right: 2px solid var(--dim);
-  border-left: 0;
-  background: #5fd4ff08;
-}
-
-.message.problem {
-  border-color: #ffb454;
-  color: #ffd9a3;
-  font-size: 14px;
 }
 
 .speaker {
   color: var(--blue);
   font-size: 11px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
+.message.user,
+.message.user .speaker {
+  color: #8fc3d8;
+}
+
+.message.problem,
+.message.problem .speaker {
+  color: #ffc67d;
+}
+
 #bar {
+  position: fixed;
+  bottom: var(--edge);
+  left: 50%;
   display: flex;
-  gap: 12px;
+  gap: 10px;
+  width: min(820px, 100vw - 2 * var(--edge));
+  transform: translateX(-50%);
 }
 
 #bar button,
 #bar input {
-  height: 44px;
+  height: var(--bar);
   border: 1px solid #1c6480;
   background: #04141d;
   color: var(--bright);
@@ -257,114 +291,4 @@ kbd {
   color: var(--dim);
   font: inherit;
   font-size: 11px;
-}
-
-#ring {
-  width: min(25vh, 90%);
-  overflow: visible;
-  filter: drop-shadow(0 0 8px #1fa8e0);
-}
-
-#ring circle {
-  fill: none;
-  stroke: var(--blue);
-}
-
-#ring text {
-  fill: var(--bright);
-  font-size: 32px;
-  letter-spacing: 0.2em;
-  text-anchor: middle;
-  /* Balances the space added after the last letter. */
-  transform: translateX(0.1em);
-}
-
-.spin {
-  animation: spin 90s linear infinite;
-}
-
-.reverse {
-  animation-direction: reverse;
-  animation-duration: 60s;
-}
-
-.fast {
-  animation-duration: 14s;
-}
-
-#ring .ticks {
-  stroke-dasharray: 0.5 2.5;
-  stroke-opacity: 0.5;
-  stroke-width: 9;
-}
-
-#ring .arcs {
-  stroke-dasharray: 80 10 20 10;
-  stroke-opacity: 0.7;
-  stroke-width: 1.5;
-}
-
-#ring .dashes {
-  stroke-dasharray: 4 2;
-  stroke-opacity: 0.35;
-  stroke-width: 3;
-}
-
-#ring .sweep {
-  stroke-dasharray: 70 290;
-  stroke-width: 3;
-}
-
-#ring .core {
-  fill: #021019;
-  stroke-width: 3;
-}
-
-#ring .inner {
-  stroke-opacity: 0.3;
-}
-
-/* What Jarvis is doing. */
-[data-state="listening"] #ring {
-  filter: drop-shadow(0 0 16px #5fd4ff);
-}
-
-[data-state="listening"] #ring .core {
-  animation: pulse 0.7s ease-in-out infinite alternate;
-}
-
-[data-state="thinking"] #ring .sweep {
-  animation-duration: 1.4s;
-}
-
-[data-state="speaking"] #ring {
-  filter: drop-shadow(0 0 14px #1fa8e0);
-}
-
-[data-state="speaking"] #ring .core {
-  animation: pulse 0.35s ease-in-out infinite alternate;
-}
-
-[data-state="offline"] #ring {
-  opacity: 0.4;
-}
-
-@keyframes pulse {
-  to {
-    stroke-width: 12;
-    fill: #0a3a52;
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spin,
-  #ring .core {
-    animation: none !important;
-  }
 }
