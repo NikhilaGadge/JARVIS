@@ -7,11 +7,11 @@ from datetime import datetime
 
 import httpx
 
-from apple_calendar import get_todays_events
-from config import DEFAULT_CITY
-from errors import ToolError
-from job_search import get_job_search_summary
-from markets import get_market_overview, get_stock_report
+from assistant.config import DEFAULT_CITY
+from assistant.errors import ToolError
+from assistant.sources.apple_calendar import get_todays_events
+from assistant.sources.job_search import get_job_search_summary
+from assistant.sources.markets import get_market_overview, get_stock_report
 
 DAYS = ("today", "tomorrow", "day_after_tomorrow")
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"

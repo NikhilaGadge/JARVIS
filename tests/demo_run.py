@@ -47,14 +47,10 @@ calls = []
 for owner, name in ((caldav, "DAVClient"), (google, "AuthorizedSession")):
     patch.object(owner, name, side_effect=lambda *_, name=name, **__: calls.append(name)).start()
 
-import apple_calendar
-import chat
-import config
-import dashboard
-import desktop
-import sheets
-import tools
-from errors import ToolError
+from assistant import chat, config, tools
+from assistant.errors import ToolError
+from assistant.sources import apple_calendar, sheets
+from assistant.window import dashboard, desktop
 
 prompts, places = [], []
 

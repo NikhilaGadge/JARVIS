@@ -5,9 +5,9 @@ import sys
 
 from groq import AuthenticationError
 
-import demo
-import desktop
-from errors import ToolError
+from assistant import demo
+from assistant.errors import ToolError
+from assistant.window import desktop
 
 if demo.ACTIVE:
     try:
@@ -16,9 +16,9 @@ if demo.ACTIVE:
         desktop.show_error(str(e))
         sys.exit(1)
 
-from chat import Chat
-from talk import microphone, read_message
-from voice import Voice
+from assistant.audio.talk import microphone, read_message
+from assistant.audio.voice import Voice
+from assistant.chat import Chat
 
 BAD_KEY = "Groq rejected the API key. Check GROQ_API_KEY in .env."
 
@@ -103,7 +103,7 @@ def open_window():
         return
     desktop.keep_log()
     try:
-        import dashboard  # only needed for the window
+        from assistant.window import dashboard  # only needed for the window
 
         dashboard.run()
     except Exception:

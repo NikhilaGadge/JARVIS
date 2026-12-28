@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-import dashboard
+from assistant.window import dashboard
 import jarvis
 
 

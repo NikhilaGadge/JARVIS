@@ -7,14 +7,13 @@ import sys
 from ctypes import wintypes
 from pathlib import Path
 
-import demo
+from assistant import MAIN_FOLDER, demo
 
 # The demo has a name of its own, so opening it never brings up the real Jarvis.
 TITLE = "Jarvis Demo" if demo.ACTIVE else "Jarvis"
 APP = "JarvisDemo" if demo.ACTIVE else "JarvisDashboard"
-FOLDER = Path(__file__).parent
-LOG_FILE = FOLDER / (".demo.log" if demo.ACTIVE else ".dashboard.log")
-ICON = FOLDER / "hud" / "jarvis.ico"
+LOG_FILE = MAIN_FOLDER / (".demo.log" if demo.ACTIVE else ".dashboard.log")
+ICON = Path(__file__).with_name("hud") / "jarvis.ico"
 
 DARK_MODE, BORDER_COLOUR, CAPTION_COLOUR, TEXT_COLOUR = 20, 34, 35, 36
 ALREADY_EXISTS = 183
@@ -85,11 +84,11 @@ def create_shortcut():
     # uvw, which comes with uv, hides the console. pythonw doesn't in some versions.
     shortcut.TargetPath = shutil.which("uvw")
     shortcut.Arguments = (
-        f'run --quiet --no-project --python "{sys.executable}" "{FOLDER / "jarvis.py"}"'
+        f'run --quiet --no-project --python "{sys.executable}" "{MAIN_FOLDER / "jarvis.py"}"'
     )
     if demo.ACTIVE:
         shortcut.Arguments += " --hud --demo"
-    shortcut.WorkingDirectory = str(FOLDER)
+    shortcut.WorkingDirectory = str(MAIN_FOLDER)
     shortcut.IconLocation = str(ICON)
     shortcut.Description = f"Open {TITLE}"
     shortcut.Save()

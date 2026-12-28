@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import patch
 
-import todo
-from errors import ToolError
+from assistant.errors import ToolError
+from assistant.sources import todo
 
 ROWS = [
     ["ID", "Task", "Done"],

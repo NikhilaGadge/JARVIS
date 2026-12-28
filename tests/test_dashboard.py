@@ -3,10 +3,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import dashboard
-import tools
-from errors import ToolError
-from tools import FUNCTIONS
+from assistant import tools
+from assistant.errors import ToolError
+from assistant.tools import FUNCTIONS
+from assistant.window import dashboard
 
 SOURCES = {
     "weather": "get_weather",

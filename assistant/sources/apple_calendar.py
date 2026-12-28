@@ -3,8 +3,8 @@
 import os
 from datetime import datetime, time, timedelta
 
-import demo
-from errors import ToolError
+from assistant import demo
+from assistant.errors import ToolError
 
 ICLOUD_URL = "https://caldav.icloud.com"
 TIMEOUT = 15  # seconds per request

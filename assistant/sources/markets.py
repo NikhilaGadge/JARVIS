@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 
 import httpx
 
-from errors import ToolError
+from assistant.errors import ToolError
 
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
 SEARCH_URL = "https://query2.finance.yahoo.com/v1/finance/search"

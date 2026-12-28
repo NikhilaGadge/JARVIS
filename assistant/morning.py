@@ -11,19 +11,18 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import Path
 
-import demo
-from apple_calendar import get_todays_events
-from config import NICKNAME
-from errors import ToolError
-from job_search import GOOD_FIT, get_job_search_summary
-from todo import get_open_tasks, shorten
-from tools import get_weather, using
+from assistant import MAIN_FOLDER, demo
+from assistant.config import NICKNAME
+from assistant.errors import ToolError
+from assistant.sources.apple_calendar import get_todays_events
+from assistant.sources.job_search import GOOD_FIT, get_job_search_summary
+from assistant.sources.todo import get_open_tasks, shorten
+from assistant.tools import get_weather, using
 
 # The day of the last brief, and recent lines, which are never said twice. The
 # model isn't shown them, because it then imitates them. Lines about events, tasks or jobs are never kept.
-LOG_FILE = Path(__file__).with_name(".brief_log.json")
+LOG_FILE = MAIN_FOLDER / ".brief_log.json"
 _demo_log = {"last_brief": "", "lines": {}}  # used instead of the file in demo mode
 LINES_REMEMBERED = 7
 NAMES_LISTED = 3  # rejections and replies named before 'and 2 more'

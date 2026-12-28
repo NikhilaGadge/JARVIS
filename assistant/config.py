@@ -1,13 +1,12 @@
 """Personal settings, read from .env when Jarvis starts."""
 
 import os
-from pathlib import Path
 
 from dotenv import dotenv_values, load_dotenv
 
-import demo
+from assistant import MAIN_FOLDER, demo
 
-ENV_FILE = Path(__file__).with_name(".env")
+ENV_FILE = MAIN_FOLDER / ".env"
 PERSONAL = (
     "JARVIS_USER_NAME", "JARVIS_NICKNAME", "JARVIS_CITY", "ICLOUD_USERNAME",
     "ICLOUD_APP_PASSWORD", "GOOGLE_SERVICE_ACCOUNT_FILE", "JOB_SHEET_ID",

@@ -4,8 +4,8 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
-import job_search
-from errors import ToolError
+from assistant.errors import ToolError
+from assistant.sources import job_search
 
 TODAY = date(2030, 5, 15)
 YESTERDAY = date(2030, 5, 14)
