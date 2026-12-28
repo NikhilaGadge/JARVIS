@@ -90,6 +90,7 @@ class Line:
     # Groups of alternatives, one of which must appear. "poli*" matches "polish".
     required: tuple = ()
     banned: str = ""  # a pattern for claims the facts don't support
+    max_length: int = 0  # in characters; 0 allows for the length of the facts
     remember: bool = False  # keep it, so later wording differs
 
 
@@ -130,7 +131,7 @@ def is_faithful(text, line):
     """Check that a line has the facts it needs and no invented figures or links."""
     facts = line.facts or line.plain
     return (
-        2 <= len(text) <= 300 + 3 * len(facts)
+        2 <= len(text) <= (line.max_length or 300 + 3 * len(facts))
         and figures_in(text) <= figures_in(facts)
         and not ("://" in text and "://" not in facts)
         and not (line.banned and re.search(line.banned, text, re.IGNORECASE))
@@ -342,9 +343,11 @@ def todo_line():
     words = [re.findall(r"[^\W\d_]{4,}", task) for task in top]
     return Line(
         "Say how many tasks are open on the to-do list, then name only the "
-        "tasks given, in order, each cut to a few plain words.",
+        "tasks given, in order, each cut to six words at most, in plain spoken "
+        "English. Leave out the details.",
         start + "; ".join(shorten(task) for task in top) + ".",
         facts=start + "; ".join(top),
+        max_length=120 + 60 * len(top),
         required=(
             number_forms(total),
             *(tuple(f"{word[:5]}*" for word in found) for found in words if found),
@@ -398,7 +401,8 @@ def jobs_line(today):
         "rejections or the user's chances.",
         jobs_summary(jobs, today),
         required=jobs_required(jobs),
-        banned=r"positiv|favou?rabl|promising|good news|interested in you",
+        banned=r"positiv|favou?rabl|promising|good news|interested in you"
+        r"|already applied|\bI\b[^.]{0,20}\bappl(?:y|ied)",
     )
 
 

@@ -156,6 +156,8 @@ class SummariesTest(unittest.TestCase):
         )
         self.assertTrue(morning.is_faithful("Five tasks: polish brass, feed Rex.", line))
         self.assertFalse(morning.is_faithful("Five tasks: polish brass.", line))
+        rambling = "Five tasks: polish brass, feed Rex" + ", and so on" * 20
+        self.assertFalse(morning.is_faithful(rambling, line))
 
     def test_name_list(self):
         self.assertEqual(morning.name_list(["Acme"]), "Acme")
