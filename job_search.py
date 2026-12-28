@@ -17,7 +17,7 @@ COLUMNS = (
 # Any other status, such as "Interview", is treated as a reply needing action.
 ROUTINE_STATUSES = {"", "not yet", "applied", "rejected", "closed", "posting closed"}
 GOOD_FIT = 7  # lowest fit score worth naming
-MAX_NAMED = 10  # open jobs named, best first; the rest are only counted
+MAX_NAMED = 3  # open jobs named, best first; the rest are only counted
 # Company cells can carry notes: "Name (note)" or "Name – note".
 COMPANY_NOTE = re.compile(r"\s*[(\[\n]|\s+[–—-]\s")
 # Email updates are logged in Notes as "[auto 10.12.] what happened".
@@ -174,7 +174,8 @@ def summarise(jobs, today, baseline):
                 ready.append(company)
             else:
                 undecided += 1
-            if fit_score(job) >= GOOD_FIT:
+            verified = "unverified" not in job["Open status"].casefold()
+            if verified and fit_score(job) >= GOOD_FIT:
                 good_fits.append(job)
 
     # Best fit first, and the newest first among equals.
