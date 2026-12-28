@@ -1,6 +1,6 @@
 # Jarvis
 
-A sarcastic butler for your Windows terminal. Type or talk to Jarvis, and it answers out loud. It can check the weather, your Apple Calendar and your job applications, and it gives you a morning briefing.
+A sarcastic butler for your Windows terminal. Type or talk to Jarvis, and it answers out loud. It can check the weather, my Apple Calendar and my job applications, and it gives me a morning briefing.
 
 **Windows only.** Speech, the microphone and push-to-talk use Windows' own audio and keyboard functions, so Jarvis won't run on macOS or Linux.
 
@@ -41,9 +41,9 @@ from Louis Pasteur: “Chance favours only the prepared mind.”
 
 ## Setup
 
-You need Windows, [uv](https://docs.astral.sh/uv/getting-started/installation/) and a free [Groq API key](https://console.groq.com/keys). uv installs Python and the packages for you.
+You need Windows, [uv](https://docs.astral.sh/uv/getting-started/installation/) and a free [Groq API key](https://console.groq.com/keys). uv installs Python and the packages.
 
-1. Get the code and create your settings file:
+1. Get the code and create the settings file:
 
    ```powershell
    git clone https://github.com/NikhilaGadge/JARVIS.git
@@ -72,7 +72,7 @@ Commands: `/morning` gives the briefing, `/reset` clears the conversation and `/
 ### Job tracker (optional)
 
 1. In Google Cloud, turn on the Google Sheets API, create a service account and download its JSON key. Keep the key outside this folder.
-2. Share your sheet with the service account's email address, as a viewer.
+2. Shared my sheet with the service account's email address, as a viewer.
 3. Name the tab `Jobs` and put these headings in the first row, anywhere in columns A to R:
 
    `Date found`, `Title`, `Company`, `Fit (1-10)`, `Open status`, `Link`, `CV + letter made`, `Applied on`, `Status`, `Status date`, `Notes`
@@ -90,7 +90,7 @@ Jarvis has no server of its own, but it relies on online services:
 | **Open-Meteo** (weather) | The city you ask about. |
 | **Apple and Google** | Your login details, to read your own calendar and sheet. |
 
-Groq doesn't receive your sheet's notes or links, or your passwords and Google key.
+Groq doesn't receive the sheet's notes or links, or your passwords and Google key.
 
 If you don't want calendar or job details sent to Groq and Microsoft, leave those settings blank. There is no setting yet to turn off the online voice. The Windows voice only takes over when the online one fails.
 
