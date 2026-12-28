@@ -1,9 +1,10 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import dashboard
+import tools
 from errors import ToolError
 from tools import FUNCTIONS
 
@@ -51,6 +52,27 @@ class ApiTest(unittest.TestCase):
                 for damaged in ("not json", "[]", "{}"):
                     file.write_text(damaged, encoding="utf-8")
                     self.assertTrue(dashboard.Api().graph_wanted())
+
+    def test_shows_when_jarvis_uses_a_tool(self):
+        api = dashboard.Api()
+        with patch.object(tools, "watchers", [api._tool_used]):
+            tools.run_tool("get_current_time", "{}")
+            tools.run_tool("get_weather", '{"day": "never"}')  # fails
+        events = [api._events.get_nowait() for _ in range(4)]
+        self.assertEqual(
+            [(event["name"], event["running"]) for event in events],
+            [
+                ("get_current_time", True), ("get_current_time", False),
+                ("get_weather", True), ("get_weather", False),
+            ],
+        )
+
+    def test_a_failing_watcher_does_not_stop_the_tool(self):
+        with (
+            patch.object(tools, "watchers", [Mock(side_effect=RuntimeError)]),
+            self.assertLogs(level="ERROR"),
+        ):
+            self.assertIn("time", tools.run_tool("get_current_time", "{}"))
 
     def test_asks_for_every_task(self):
         with patch.object(dashboard, "get_open_tasks") as get_open_tasks:

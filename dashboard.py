@@ -18,7 +18,7 @@ from errors import ToolError
 from job_search import get_job_search
 from markets import get_markets
 from todo import get_open_tasks
-from tools import TOOLS, get_weather
+from tools import TOOLS, get_weather, watchers
 
 PAGE = Path(__file__).with_name("hud") / "index.html"
 # Kept here because the window forgets everything the page stores itself.
@@ -53,6 +53,7 @@ class Api:
         if self._started:
             return
         self._started = True
+        watchers.append(self._tool_used)
         threading.Thread(target=self._send_events, daemon=True).start()
         self._conversation.start()
 
@@ -103,6 +104,9 @@ class Api:
             SETTINGS_FILE.write_text(json.dumps({"graph": bool(on)}), encoding="utf-8")
         except OSError as e:
             logging.warning("The graph setting was not saved: %s", e)
+
+    def _tool_used(self, name, running):
+        self._events.put({"type": "tool", "name": name, "running": running})
 
     def _send_events(self):
         while True:

@@ -18,7 +18,7 @@ from config import NICKNAME
 from errors import ToolError
 from job_search import GOOD_FIT, get_job_search_summary
 from todo import get_open_tasks, shorten
-from tools import get_weather
+from tools import get_weather, using
 
 # The day of the last brief, and recent lines, which are never said twice. The
 # model isn't shown them, because it then imitates them. Lines about events, tasks or jobs are never kept.
@@ -276,7 +276,8 @@ def describe_event(event):
 
 def weather_line():
     try:
-        weather = get_weather()
+        with using("get_weather"):
+            weather = get_weather()
     except ToolError as e:
         return Line("Say why there is no weather today.", f"I can't check the weather. {e}")
     advice, built_in = choose_advice(weather)
@@ -296,7 +297,8 @@ def weather_line():
 
 def events_line():
     try:
-        calendar = get_todays_events()
+        with using("get_todays_events"):
+            calendar = get_todays_events()
     except ToolError as e:
         return Line(
             "Say that you couldn't check today's calendar, and why. Don't "
@@ -386,7 +388,8 @@ def jobs_by_fit(jobs):
 
 def jobs_line(today):
     try:
-        jobs = get_job_search_summary()
+        with using("get_job_search_summary"):
+            jobs = get_job_search_summary()
     except ToolError as e:
         return Line(
             "Say that you couldn't check the job search, and why.",

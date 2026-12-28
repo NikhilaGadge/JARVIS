@@ -10,6 +10,7 @@ function createGraph() {
   const MOST_TASKS = 30;
   const MOST_EVENTS = 10;
   const FRAME = 1000 / 30; // milliseconds
+  const FADE = 2000; // milliseconds a tool glows after it is used
   const REACH = 12; // pixels from a dot that still count as pointing at it
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -27,6 +28,7 @@ function createGraph() {
   const loaded = {}; // the latest data from each source that has worked
   const dots = new Map(); // by id, so a dot keeps its place when data changes
   const space = { ring: 0, left: 0, right: 0, top: 0, bottom: 0, edge: 0, chat: 0 };
+  const uses = new Map(); // by tool dot: how many are running, and when one last ended
   let shown = ""; // the ids in the graph now
   let time = 0; // seconds of drifting
   let last = 0;
@@ -142,7 +144,8 @@ function createGraph() {
       y: y + spread(),
       phase: Math.random() * 2 * Math.PI,
       pace: 0.15 + 0.2 * Math.random(),
-      reach: 40 + 260 * Math.random(), // uneven lines spread the dots out
+      // Uneven lines spread the dots out. Tools stay close, where they are seen.
+      reach: node.kind === "tool" ? 35 + 40 * Math.random() : 40 + 260 * Math.random(),
     };
   }
 
@@ -160,6 +163,36 @@ function createGraph() {
     if (selected && !dots.has(selected.id)) {
       closeDetails();
     }
+  }
+
+  /** Note that Jarvis has started or finished using a tool. */
+  function use(name, running) {
+    const id = `tool:${name}`;
+    const count = (uses.get(id)?.count ?? 0) + (running ? 1 : -1);
+    uses.set(id, { count: Math.max(count, 0), ended: performance.now() });
+  }
+
+  /** Return how brightly a dot glows: 1 while in use, then fading to 0. */
+  function glowOf(dot) {
+    const used = uses.get(dot.id);
+    if (!used) {
+      return 0;
+    }
+    return used.count ? 1 : Math.max(0, 1 - (performance.now() - used.ended) / FADE);
+  }
+
+  /** Surround a dot in use with light. A gradient is far cheaper than a blur. */
+  function drawGlow(dot, context) {
+    const glow = glowOf(dot);
+    const radius = 9 * dot.size;
+    const light = context.createRadialGradient(dot.x, dot.y, 0, dot.x, dot.y, radius);
+    light.addColorStop(0, `rgb(155 232 255 / ${0.9 * glow})`);
+    light.addColorStop(0.3, `rgb(95 212 255 / ${0.4 * glow})`);
+    light.addColorStop(1, "rgb(95 212 255 / 0)");
+    context.fillStyle = light;
+    context.beginPath();
+    context.arc(dot.x, dot.y, radius, 0, 2 * Math.PI);
+    context.fill();
   }
 
   /** Return the dot nearest to the mouse, if it is close enough. */
@@ -287,10 +320,16 @@ function createGraph() {
       if (dot === hovered || dot === selected) {
         return "#d8f5ff";
       }
+      const glow = glowOf(dot);
+      if (glow) {
+        return `rgb(216 245 255 / ${0.3 + 0.7 * glow})`;
+      }
       return dot.kind === "hub" ? "#5fd4ff80" : "#5fd4ff4d";
     })
-    .linkColor(() => "#5fd4ff24")
-    .linkWidth(0.6)
+    .nodeCanvasObjectMode((dot) => (glowOf(dot) ? "before" : undefined))
+    .nodeCanvasObject(drawGlow)
+    .linkColor(({ target }) => `rgb(95 212 255 / ${0.14 + 0.86 * glowOf(target)})`)
+    .linkWidth(({ target }) => 0.6 + 1.6 * glowOf(target))
     .cooldownTime(Infinity) // never settles completely
     .d3AlphaDecay(0) // the same gentle forces all the time
     .d3Force("center", null)
@@ -342,6 +381,7 @@ function createGraph() {
   return {
     /** Turn the graph on or off. While off, it does no work at all. */
     show,
+    use,
     /** Show the latest data from a source. The graph must never stop a panel. */
     update(source, data) {
       try {
@@ -360,6 +400,6 @@ const graph = (() => {
   } catch (error) {
     console.error("There is no graph:", error);
     document.getElementById("graph-toggle").hidden = true;
-    return { show() {}, update() {} };
+    return { show() {}, use() {}, update() {} };
   }
 })();

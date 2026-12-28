@@ -1,6 +1,8 @@
 """Tools the model can call: time, weather, calendar, job search and shares."""
 
 import json
+import logging
+from contextlib import contextmanager
 from datetime import datetime
 
 import httpx
@@ -200,10 +202,34 @@ TOOLS = [
 ]
 
 
+# Each is called with a tool's name and whether it is running, as Jarvis starts
+# and finishes using it. They must return quickly.
+watchers = []
+
+
+def tell_watchers(name, running):
+    for watcher in watchers:
+        try:
+            watcher(name, running)
+        except Exception:  # watching must never stop the tool itself
+            logging.exception("A tool watcher failed")
+
+
+@contextmanager
+def using(name):
+    """Let the watchers know that Jarvis is using a tool."""
+    tell_watchers(name, True)
+    try:
+        yield
+    finally:
+        tell_watchers(name, False)
+
+
 def run_tool(name, arguments):
     """Run a tool the model asked for and return its result as JSON."""
     try:
-        result = FUNCTIONS[name](**(json.loads(arguments or "{}") or {}))
+        with using(name):
+            result = FUNCTIONS[name](**(json.loads(arguments or "{}") or {}))
     except ToolError as e:
         result = {"error": str(e)}
     except (KeyError, TypeError, ValueError) as e:

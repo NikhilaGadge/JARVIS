@@ -191,6 +191,7 @@ const receivers = {
     Object.assign(statusLines, lines);
     show("status", statusLines[state]);
   },
+  tool: ({ name, running }) => graph.use(name, running),
   state(event) {
     ({ state, ready } = event);
     document.body.dataset.state = state;
