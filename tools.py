@@ -1,4 +1,4 @@
-"""Tools the model can call: time, weather, calendar and job search."""
+"""Tools the model can call: time, weather, calendar, job search and shares."""
 
 import json
 from datetime import datetime
@@ -9,6 +9,7 @@ from apple_calendar import get_todays_events
 from config import DEFAULT_CITY
 from errors import ToolError
 from job_search import get_job_search_summary
+from markets import get_stock_report
 
 DAYS = ("today", "tomorrow", "day_after_tomorrow")
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
@@ -109,6 +110,7 @@ FUNCTIONS = {
     "get_weather": get_weather,
     "get_todays_events": get_todays_events,
     "get_job_search_summary": get_job_search_summary,
+    "get_stock_report": get_stock_report,
 }
 
 TOOLS = [
@@ -168,6 +170,31 @@ TOOLS = [
                 "check, and what is waiting for them to act on."
             ),
             "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_stock_report",
+            "description": (
+                "Get the share price of any listed company, or the level of a stock "
+                "market index such as the DAX, and how it has changed over a day, "
+                "30 days and a year. Use it whenever the user asks how a company or a "
+                "market is doing, never your own memory. Give the price and two changes at "
+                "most, unless they want more. If the result is a different company "
+                "from the one they asked about, say so, but don't guess who owns "
+                "whom. Give no advice on buying or selling."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "company": {
+                        "type": "string",
+                        "description": "The company or index, such as 'Siemens'.",
+                    },
+                },
+                "required": ["company"],
+            },
         },
     },
 ]

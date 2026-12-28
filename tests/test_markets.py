@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import httpx
@@ -64,6 +65,103 @@ class MarketsTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ToolError, "could not be reached"):
             self.get(changed)
+
+
+def listing(symbol, name, exchange="XETRA", kind="EQUITY"):
+    return {"symbol": symbol, "longname": name, "exchDisp": exchange, "quoteType": kind}
+
+
+class StockReportTest(unittest.TestCase):
+    def report(
+        self, company, quotes, days=(364, 40, 1), closes=(80, 100, 109), kind="EQUITY",
+        traded=0, exchange="XETRA",
+    ):
+        now = datetime.now()
+        chart = {
+            "meta": {
+                "regularMarketPrice": 110.004,
+                "regularMarketChangePercent": 0.917,
+                "regularMarketTime": (now - timedelta(days=traded)).timestamp(),
+                "currency": "EUR",
+                "instrumentType": kind,
+                "fullExchangeName": exchange,
+                "fiftyTwoWeekHigh": 120,
+                "fiftyTwoWeekLow": 70,
+            },
+            "timestamp": [(now - timedelta(days=d)).timestamp() for d in days],
+            "indicators": {"quote": [{"close": closes}]},
+        }
+
+        def answer(url, params):
+            self.asked.append(url)
+            if url == markets.SEARCH_URL:
+                return {"quotes": quotes}
+            return {"chart": {"result": [chart]}}
+
+        self.asked = []
+        with patch.object(markets, "fetch", answer):
+            return markets.get_stock_report(company)
+
+    def test_reports_the_changes(self):
+        report = self.report("Acme", [listing("ACM.DE", "Acme AG")])
+        self.assertEqual(report["price"], 110)
+        self.assertEqual(report["change_on_that_day_percent"], 0.9)
+        self.assertEqual(report["change_over_last_30_days_percent"], 10)
+        self.assertEqual(report["change_over_last_12_months_percent"], 37.5)
+        self.assertNotIn("you_must_mention", report)
+
+    def test_an_exact_name_beats_a_longer_one(self):
+        report = self.report("Acme", [
+            listing("ACE.DE", "Acme Energy AG"),
+            listing("ACMEY", "Acme Aktiengesellschaft", "OTC Markets"),
+            listing("ACM.DE", "Acme Aktiengesellschaft"),
+        ])
+        self.assertEqual(report["name"], "Acme Aktiengesellschaft")
+        self.assertTrue(self.asked[-1].endswith("ACM.DE"))
+        self.assertEqual(report["similar_names"], ["Acme Energy AG"])
+
+    def test_otherwise_yahoo_knows_best(self):
+        self.report("Acme", [
+            listing("ACM.NS", "Acme Industries Limited", "NSE"),
+            listing("AC", "Acme, Inc.", "NYSE"),
+        ])
+        self.assertTrue(self.asked[-1].endswith("ACM.NS"))
+
+    def test_an_american_company_keeps_its_main_listing(self):
+        self.report("Acme", [
+            listing("ACME", "Acme Corporation", "NASDAQ"),
+            listing("ACM.DE", "Acme Corporation"),
+        ])
+        self.assertTrue(self.asked[-1].endswith("ACME"))
+
+    def test_an_index_needs_no_search(self):
+        report = self.report("the dax", [], kind="INDEX")
+        self.assertTrue(self.asked[0].endswith("^GDAXI"))
+        self.assertEqual(report["currency"], "points")
+
+    def test_points_out_an_old_price_and_an_indian_listing(self):
+        quotes = [listing("ACM.NS", "Acme Limited", "NSE")]
+        report = self.report("Acme", quotes, traded=5, exchange="NSE")
+        self.assertIn("not traded today", report["you_must_mention"])
+        self.assertIn("Acme Limited, listed in India", report["you_must_mention"])
+        self.assertEqual(report["exchange"], "NSE, India")
+
+    def test_a_new_company_has_no_yearly_change(self):
+        report = self.report(
+            "Acme", [listing("ACM.DE", "Acme AG")], days=(40, 2, 1), closes=(100, None, 109)
+        )
+        self.assertIsNone(report["change_over_last_12_months_percent"])
+
+    def test_says_when_a_company_is_not_listed(self):
+        with self.assertRaisesRegex(ToolError, "privately owned"):
+            self.report("Acme", [listing("ACM=F", "Acme futures", kind="FUTURE")])
+
+    def test_says_when_yahoo_is_down(self):
+        with (
+            patch.object(markets.httpx, "get", side_effect=httpx.ConnectError("down")),
+            self.assertRaisesRegex(ToolError, "could not be reached"),
+        ):
+            markets.get_stock_report("Acme")
 
 
 if __name__ == "__main__":
