@@ -1,17 +1,20 @@
 # Jarvis
 
-A sarcastic butler for your Windows terminal. Type or talk to Jarvis, and it answers out loud. It can check the weather, your Apple Calendar and your job applications, and it talks you through a morning brief.
+A sarcastic butler for your Windows desktop. Type or talk to Jarvis, and it answers out loud. It can check the weather, the markets, your Apple Calendar and your job applications, and it talks you through a morning brief.
 
 **Windows only.** Speech, the microphone and push-to-talk use Windows' own audio and keyboard functions, so Jarvis won't run on macOS or Linux.
 
 ## Features
 
+- **Dashboard.** A hologram-style window with your day, to-do list, job search and the markets around a ring that moves with the sound of your voice and Jarvis's.
+- **Knowledge graph.** Your open jobs, tasks, events and Jarvis's tools drift behind the dashboard as dots. Point at one for its name, click it for details, and watch a tool light up when Jarvis uses it. The button in the bottom right corner turns it off.
 - **Chat** with a dry, British personality. Replies appear as they are written.
 - **Spoken replies** in a natural voice, with a built-in Windows voice as backup.
 - **Push-to-talk.** Hold Space, speak in English, let go.
 - **Weather** for any city, for today and the next two days.
 - **Calendar.** Reads today's Apple Calendar events.
 - **Job search.** Summarises a Google Sheets tracker: new jobs, rejections, replies, and the open jobs that fit you best.
+- **Markets.** Shows the S&P 500, DAX and Nifty 50, and looks up any listed company you ask about.
 - **To-do list.** Counts the open tasks in the same sheet and names the first three.
 - **Morning brief** that puts all of this together as a short conversation, worded afresh each time.
 
@@ -72,9 +75,25 @@ You need Windows, [uv](https://docs.astral.sh/uv/getting-started/installation/) 
    .\jarvis.cmd
    ```
 
+4. To open Jarvis from an icon on your desktop, run this once:
+
+   ```powershell
+   .\jarvis.cmd --shortcut
+   ```
+
+   Run it again if you move the folder.
+
+| Command | What it does |
+| --- | --- |
+| `jarvis.cmd` | Opens the window |
+| `jarvis.cmd --text` | Chats in the terminal instead |
+| `jarvis.cmd --shortcut` | Puts an icon on the desktop |
+
+In the window, hold Space or the Talk button to speak, or type a message. Interrupt stops Jarvis mid-sentence. If Jarvis can't start, the reason is in `.dashboard.log`.
+
 The brief starts by itself the first time you open Jarvis each day. Say "later" to the brief or the job update and you can ask for it at any time.
 
-Commands: `/morning` starts the brief again, or skips straight to it once Jarvis has greeted you, `/reset` clears the conversation and `/exit` quits. Press Enter to stop Jarvis talking.
+In the chat, `/morning` starts the brief again, or skips straight to it once Jarvis has greeted you, `/reset` clears the conversation and `/exit` quits. In the terminal, press Enter to stop Jarvis talking.
 
 ### Job tracker (optional)
 
@@ -104,7 +123,7 @@ Groq doesn't receive your sheet's notes or links, or your passwords and Google k
 
 If you don't want calendar or job details sent to Groq and Microsoft, leave those settings blank. There is no setting yet to turn off the online voice. The Windows voice only takes over when the online one fails.
 
-On your computer, `.env` holds your passwords, `.job_state.json` remembers your job tracker between checks and `.brief_log.json` remembers the day of your last brief and some recent lines, but no events, tasks or jobs. They are plain text, and Git ignores all three.
+On your computer, `.env` holds your passwords, `.job_state.json` remembers your job tracker between checks and `.brief_log.json` remembers the day of your last brief and some recent lines, but no events, tasks or jobs. `.hud_settings.json` remembers whether the graph is on, and `.dashboard.log` holds any problems since the window was last opened. They are plain text, and Git ignores them all.
 
 ## How it works
 
@@ -118,9 +137,11 @@ Groq's free plan limits requests per minute and per day. A brief takes about fiv
 
 | File | Purpose |
 | --- | --- |
-| `jarvis.py` | Terminal chat |
+| `jarvis.py` | Starts the window, or the terminal chat |
 | `chat.py` | Conversation and personality |
-| `dashboard.py`, `hud/` | Dashboard window, opened with `jarvis --hud` |
+| `dashboard.py`, `hud/` | Dashboard window and its page |
+| `conversation.py` | Talking to Jarvis from the window |
+| `desktop.py` | Title bar, icon and desktop shortcut |
 | `config.py` | Your name, nickname and city, from `.env` |
 | `tools.py` | Tools the model can use, and the weather |
 | `morning.py` | Morning brief |
@@ -133,6 +154,8 @@ Groq's free plan limits requests per minute and per day. A brief takes about fiv
 | `markets.py` | Stock market indices and share prices |
 | `levels.py` | Sound levels and frequencies for the ring |
 
+The graph is drawn by [force-graph](https://github.com/vasturiano/force-graph) (MIT), which is included in `hud/lib`.
+
 Speech uses [edge-tts](https://github.com/rany2/edge-tts), an unofficial way to reach Microsoft Edge's online voices, so it could stop working one day.
 
 ### Tests
@@ -141,7 +164,7 @@ Speech uses [edge-tts](https://github.com/rany2/edge-tts), an unofficial way to 
 uv run python -m unittest
 ```
 
-The tests cover the brief, the to-do list and the job summary. They use invented data and need no accounts or internet connection.
+The tests cover the brief, the conversation, the dashboard, the markets, the to-do list and the job summary. They use invented data and need no accounts or internet connection.
 
 ## What's next
 

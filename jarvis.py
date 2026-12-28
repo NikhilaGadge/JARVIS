@@ -1,9 +1,11 @@
-"""A simple Jarvis chatbot for the terminal, powered by the Groq API."""
+"""Starts Jarvis: the dashboard window, or a terminal chat with --text."""
 
+import logging
 import sys
 
 from groq import AuthenticationError
 
+import desktop
 from chat import Chat
 from errors import ToolError
 from talk import microphone, read_message
@@ -87,10 +89,26 @@ def main():
             sys.exit(BAD_KEY)
 
 
-if __name__ == "__main__":
-    if "--hud" in sys.argv[1:]:
+def open_window():
+    if desktop.already_open():
+        return
+    desktop.keep_log()
+    try:
         import dashboard  # only needed for the window
 
         dashboard.run()
-    else:
+    except Exception:
+        logging.exception("The dashboard could not run")
+        desktop.show_error(
+            "Jarvis could not start. The reason is in .dashboard.log, in his folder."
+        )
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    if "--text" in sys.argv[1:]:
         main()
+    elif "--shortcut" in sys.argv[1:]:
+        print(f"Created {desktop.create_shortcut()}")
+    else:
+        open_window()

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import webview
 
+import desktop
 from apple_calendar import get_todays_events
 from conversation import Conversation
 from errors import ToolError
@@ -126,9 +127,10 @@ class Api:
 
 def run():
     """Open the dashboard and wait until it is closed."""
+    desktop.be_an_app()
     api = Api()
-    api._window = webview.create_window(
-        "Jarvis",
+    window = api._window = webview.create_window(
+        desktop.TITLE,
         PAGE.as_uri(),
         js_api=api,
         width=1280,
@@ -136,5 +138,8 @@ def run():
         min_size=(960, 720),
         background_color="#000000",
     )
-    api._window.events.closing += api._shut_down
-    webview.start()
+    window.events.closing += api._shut_down
+    window.events.shown += lambda: desktop.colour_title_bar(
+        window.native.Handle.ToInt64()
+    )
+    webview.start(icon=str(desktop.ICON))
