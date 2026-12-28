@@ -22,7 +22,7 @@ from ctypes import wintypes
 import httpx
 from groq import APIConnectionError, APIError, AuthenticationError
 
-from voice import mci
+from assistant.audio.voice import mci
 
 WHISPER_MODEL = "whisper-large-v3"
 LANGUAGE = "en"  # naming it is more reliable than detection for short clips

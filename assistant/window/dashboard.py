@@ -12,19 +12,19 @@ from pathlib import Path
 
 import webview
 
-import demo
-import desktop
-from apple_calendar import get_todays_events
-from conversation import Conversation
-from errors import ToolError
-from job_search import get_job_search
-from markets import get_markets
-from todo import get_open_tasks
-from tools import TOOLS, get_weather, watchers
+from assistant import MAIN_FOLDER, demo
+from assistant.conversation import Conversation
+from assistant.errors import ToolError
+from assistant.sources.apple_calendar import get_todays_events
+from assistant.sources.job_search import get_job_search
+from assistant.sources.markets import get_markets
+from assistant.sources.todo import get_open_tasks
+from assistant.tools import TOOLS, get_weather, watchers
+from assistant.window import desktop
 
 PAGE = Path(__file__).with_name("hud") / "index.html"
 # Kept here because the window forgets everything the page stores itself.
-SETTINGS_FILE = Path(__file__).with_name(".hud_settings.json")
+SETTINGS_FILE = MAIN_FOLDER / ".hud_settings.json"
 
 
 def result_of(function, **options):

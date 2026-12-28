@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import httpx
 
-import markets
-from errors import ToolError
+from assistant.errors import ToolError
+from assistant.sources import markets
 
 
 def reply(url, **options):

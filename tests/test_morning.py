@@ -5,9 +5,9 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import morning
-from errors import ToolError
-from morning import Line
+from assistant import morning
+from assistant.errors import ToolError
+from assistant.morning import Line
 
 
 def make_weather(**changes):

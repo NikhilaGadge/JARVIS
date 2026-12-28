@@ -6,12 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import apple_calendar
-import demo
-import desktop
-import job_search
-import todo
-from errors import ToolError
+from assistant import demo
+from assistant.errors import ToolError
+from assistant.sources import apple_calendar, job_search, todo
+from assistant.window import desktop
 
 FOLDER = Path(__file__).parent.parent
 STATE_FILES = {
@@ -143,7 +141,9 @@ class DemoDataTest(unittest.TestCase):
     def test_the_window_does_not_open_without_it(self):
         script = (
             "import sys; sys.argv = ['jarvis.py', '--hud', '--demo']\n"
-            "import pathlib, demo, desktop\n"
+            "import pathlib\n"
+            "from assistant import demo\n"
+            "from assistant.window import desktop\n"
             "demo.DATA_FILE = pathlib.Path('no such file.json')\n"
             "desktop.show_error = print\n"
             "import jarvis\n"

@@ -6,13 +6,13 @@ import traceback
 
 from groq import AuthenticationError
 
-import demo
-from chat import Chat
-from errors import ToolError
-from levels import MICROPHONE, SPEAKERS, SoundMeter
-from morning import Line, compose, load_log
-from talk import capture, microphone
-from voice import Voice
+from assistant import demo
+from assistant.audio.levels import MICROPHONE, SPEAKERS, SoundMeter
+from assistant.audio.talk import capture, microphone
+from assistant.audio.voice import Voice
+from assistant.chat import Chat
+from assistant.errors import ToolError
+from assistant.morning import Line, compose, load_log
 
 EXIT_COMMANDS = {"/exit", "/quit", "exit", "quit"}
 

@@ -7,12 +7,9 @@ from unittest.mock import MagicMock, patch
 import httpx
 from groq import APIConnectionError, AuthenticationError, RateLimitError
 
-import chat
-import conversation
-import levels
-import talk
-import voice
-from errors import ToolError
+from assistant import chat, conversation
+from assistant.audio import levels, talk, voice
+from assistant.errors import ToolError
 
 
 def groq_error(kind, status):

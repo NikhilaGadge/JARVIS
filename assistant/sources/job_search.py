@@ -3,11 +3,10 @@
 import json
 import re
 from datetime import date, datetime, timedelta
-from pathlib import Path
 
-import demo
-from errors import ToolError
-from sheets import fetch_rows
+from assistant import MAIN_FOLDER, demo
+from assistant.errors import ToolError
+from assistant.sources.sheets import fetch_rows
 
 COLUMNS = (
     "Date found", "Title", "Company", "Fit (1-10)", "Open status", "Link",
@@ -25,7 +24,7 @@ DEADLINE = re.compile(r"\bdeadline:?\s+(\d{1,2})\.(\d{1,2})\.(\d{4})", re.IGNORE
 NOT_A_REPLY = re.compile(r"Eingangsbestätigung|Absage|reject", re.IGNORECASE)
 
 # What the sheet looked like at earlier checks, used to spot what is new.
-STATE_FILE = Path(__file__).with_name(".job_state.json")
+STATE_FILE = MAIN_FOLDER / ".job_state.json"
 
 
 def parse_jobs(rows):

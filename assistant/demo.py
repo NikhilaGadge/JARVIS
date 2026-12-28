@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from functools import cache
 from pathlib import Path
 
-from errors import ToolError
+from assistant.errors import ToolError
 
 ACTIVE = "--demo" in sys.argv[1:]
 DATA_FILE = Path(__file__).with_name("demo_data.json")

@@ -17,10 +17,10 @@ from groq import (
     RateLimitError,
 )
 
-from config import NICKNAME, USER_NAME
-from errors import ToolError
-from morning import Line, MorningBrief, compose
-from tools import TOOLS, run_tool
+from assistant.config import NICKNAME, USER_NAME
+from assistant.errors import ToolError
+from assistant.morning import Line, MorningBrief, compose
+from assistant.tools import TOOLS, run_tool
 
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 # Each model has a daily limit of its own, so one can stand in for the other.

@@ -2,9 +2,9 @@
 
 import re
 
-import demo
-from errors import ToolError
-from sheets import fetch_rows
+from assistant import demo
+from assistant.errors import ToolError
+from assistant.sources.sheets import fetch_rows
 
 TOP = 3  # tasks read out; the rest are only counted
 NOT_DONE = {"", "false", "no", "n", "0"}

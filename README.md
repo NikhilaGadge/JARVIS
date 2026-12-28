@@ -2,8 +2,7 @@
 
 <img width="1908" height="999" alt="Screenshot 2026-12-28 111656" src="https://github.com/user-attachments/assets/9c886997-3f56-41e1-8bdd-6ba4f273db8d" />
 
-
-A sarcastic voice assistant for your Windows desktop. Type or talk to Jarvis, and it answers out loud. It can check the weather, the markets, my Apple Calendar and my job applications, and it talks me through a morning brief.
+A sarcastic voice assistant for your Windows desktop. Type or talk to Jarvis, and he answers out loud. He can check the weather, the markets, your Apple Calendar and your job applications, and he talks you through a morning brief.
 
 Jarvis uses a simple agent loop: he picks his own tools, reads the results and decides again.
 
@@ -23,7 +22,7 @@ Jarvis uses a simple agent loop: he picks his own tools, reads the results and d
 - **To-do list.** Counts the open tasks in the same sheet and names the first three.
 - **Morning brief** that puts all of this together as a short conversation, worded afresh each time.
 
-Jarvis only reads your calendar and tracker. It never changes them.
+Jarvis only reads your calendar and tracker. He never changes them.
 
 ## Example
 
@@ -104,30 +103,30 @@ In the chat, `/morning` starts the brief again, or skips straight to it once Jar
 
 ### Demo mode
 
-Demo mode is for recording or showing Jarvis without giving away your own day. The name, city, calendar, to-do list and job search come from `demo_data.json`, which you can edit. The weather and markets are real. You still need a Groq key.
+Demo mode is for recording or showing Jarvis without giving away your own day. The name, city, calendar, to-do list and job search come from `assistant/demo_data.json`, which you can edit. The weather and markets are real. You still need a Groq key.
 
 From `.env`, it uses only the two Groq settings. It never contacts your calendar or sheet, and leaves the files Jarvis keeps about you alone. If `demo_data.json` is missing or incomplete, Jarvis shows an error and doesn't start. Every start is a fresh one, so the brief is offered each time.
 
 ### Job tracker (optional)
 
 1. In Google Cloud, turn on the Google Sheets API, create a service account and download its JSON key. Keep the key outside this folder.
-2. Shared my sheet with the service account's email address, as a viewer.
+2. Share your sheet with the service account's email address, as a viewer.
 3. Name the tab `Jobs` and put these headings in the first row, anywhere in columns A to R:
 
    `Date found`, `Title`, `Company`, `Fit (1-10)`, `Open status`, `Link`, `CV + letter made`, `Applied on`, `Status`, `Status date`, `Notes`
 
 Write dates as `2030-05-15`. Jarvis treats `Not yet`, `Applied`, `Rejected`, `Closed` and `Posting closed` as routine statuses. Any other status, such as `Interview`, counts as a reply.
 
-For the to-do list, add a tab named `To-Do` with the headings `Task` and `Done` in the first row. Checkboxes work well for `Done`. Jarvis skips tasks that are ticked, reads the first three in the order of the sheet, and leaves out links, email addresses and phone numbers. It ignores any other column, such as `ID`.
+For the to-do list, add a tab named `To-Do` with the headings `Task` and `Done` in the first row. Checkboxes work well for `Done`. Jarvis skips tasks that are ticked, reads the first three in the order of the sheet, and leaves out links, email addresses and phone numbers. He ignores any other column, such as `ID`.
 
 ## Where your data goes
 
-Jarvis has no server of its own, but it relies on online services:
+Jarvis has no server of his own, but he relies on online services:
 
 | Service | What it receives |
 | --- | --- |
 | **Groq** (chat and speech recognition) | Your messages, your push-to-talk recordings, and your name, nickname and city. When you ask about them, also today's event titles and times, and a job summary with company names, statuses, fit scores and totals. The brief sends the same details plus your first three open tasks, without links, email addresses or phone numbers. It then stays part of the conversation, so it is sent with your next messages. |
-| **Microsoft** (online voice) | The text of everything Jarvis says aloud. That includes your nickname, and any events, tasks and companies it mentions. |
+| **Microsoft** (online voice) | The text of everything Jarvis says aloud. That includes your nickname, and any events, tasks and companies he mentions. |
 | **Open-Meteo** (weather) | The city you ask about. |
 | **Yahoo Finance** (markets and share prices) | The companies and indices you ask about, and the three on the dashboard. |
 | **Apple and Google** | Your login details, to read your own calendar and sheet. |
@@ -140,7 +139,7 @@ On your computer, `.env` holds your passwords, `.job_state.json` remembers your 
 
 ## How it works
 
-1. `chat.py` sends your message to a model on Groq, along with a list of tools it may use.
+1. `assistant/chat.py` sends your message to a model on Groq, along with a list of tools it may use.
 2. If the model needs facts, it asks for a tool. Jarvis runs it on your computer and sends back the result.
 3. The reply is printed as it arrives, then spoken in the background.
 
@@ -151,24 +150,30 @@ Groq's free plan limits requests per minute and per day. A brief takes about fiv
 | File | Purpose |
 | --- | --- |
 | `jarvis.py` | Starts the window, or the terminal chat |
+| **`assistant/`** | |
 | `chat.py` | Conversation and personality |
-| `dashboard.py`, `hud/` | Dashboard window and its page |
 | `conversation.py` | Talking to Jarvis from the window |
-| `desktop.py` | Title bar, icon and desktop shortcut |
-| `config.py` | Your name, nickname and city, from `.env` |
-| `demo.py`, `demo_data.json` | Demo mode and its invented data |
-| `tools.py` | Tools the model can use, and the weather |
 | `morning.py` | Morning brief |
+| `tools.py` | Tools the model can use, and the weather |
+| `config.py` | Your name, nickname and city, from `.env` |
+| `errors.py` | Problems worth explaining to you |
+| `demo.py`, `demo_data.json` | Demo mode and its invented data |
+| **`assistant/audio/`** | |
+| `voice.py` | Spoken replies |
+| `talk.py` | Typing, recording and speech recognition |
+| `levels.py` | Sound levels and frequencies for the ring |
+| **`assistant/sources/`** | |
 | `apple_calendar.py` | Today's events, from iCloud |
+| `sheets.py` | Reads the Google Sheet |
 | `job_search.py` | Job tracker summary |
 | `todo.py` | Open tasks from the to-do list |
-| `sheets.py` | Reads the Google Sheet |
-| `talk.py` | Typing, recording and speech recognition |
-| `voice.py` | Spoken replies |
 | `markets.py` | Stock market indices and share prices |
-| `levels.py` | Sound levels and frequencies for the ring |
+| **`assistant/window/`** | |
+| `dashboard.py`, `hud/` | Dashboard window and its page |
+| `desktop.py` | Title bar, icon and desktop shortcut |
+| **`tests/`** | Tests, with invented data |
 
-The graph is drawn by [force-graph](https://github.com/vasturiano/force-graph) (MIT), which is included in `hud/lib`.
+The graph is drawn by [force-graph](https://github.com/vasturiano/force-graph) (MIT), which is included in `assistant/window/hud/lib`.
 
 Speech uses [edge-tts](https://github.com/rany2/edge-tts), an unofficial way to reach Microsoft Edge's online voices, so it could stop working one day.
 
