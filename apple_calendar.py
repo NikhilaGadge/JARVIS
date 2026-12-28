@@ -3,6 +3,7 @@
 import os
 from datetime import datetime, time, timedelta
 
+import demo
 from errors import ToolError
 
 ICLOUD_URL = "https://caldav.icloud.com"
@@ -53,6 +54,7 @@ def describe_event(component, day):
 
 def fetch_components(username, password, day):
     """Return the day's raw events, and how many calendars couldn't be read."""
+    demo.forbid_real_data()
     import caldav  # slow to import, so only loaded when needed
 
     components, failures = [], 0
@@ -83,6 +85,8 @@ def fetch_components(username, password, day):
 
 def get_todays_events():
     """Return today's events from every calendar, all-day ones first."""
+    if demo.ACTIVE:
+        return demo.get_todays_events()
     username = os.getenv("ICLOUD_USERNAME", "").strip()
     password = os.getenv("ICLOUD_APP_PASSWORD", "").strip()
     if not (username and password):

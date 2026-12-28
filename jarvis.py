@@ -5,9 +5,18 @@ import sys
 
 from groq import AuthenticationError
 
+import demo
 import desktop
-from chat import Chat
 from errors import ToolError
+
+if demo.ACTIVE:
+    try:
+        demo.load()
+    except ToolError as e:  # shown in a box, as there may be no console
+        desktop.show_error(str(e))
+        sys.exit(1)
+
+from chat import Chat
 from talk import microphone, read_message
 from voice import Voice
 
@@ -100,7 +109,8 @@ def open_window():
     except Exception:
         logging.exception("The dashboard could not run")
         desktop.show_error(
-            "Jarvis could not start. The reason is in .dashboard.log, in his folder."
+            f"Jarvis could not start. The reason is in {desktop.LOG_FILE.name}, "
+            "in his folder."
         )
         sys.exit(1)
 

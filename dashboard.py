@@ -12,6 +12,7 @@ from pathlib import Path
 
 import webview
 
+import demo
 import desktop
 from apple_calendar import get_todays_events
 from conversation import Conversation
@@ -94,6 +95,8 @@ class Api:
 
     def graph_wanted(self):
         """Tell whether the graph was left on. It starts on."""
+        if demo.ACTIVE:
+            return True
         try:
             settings = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
             return settings["graph"] is not False
@@ -101,6 +104,8 @@ class Api:
             return True
 
     def remember_graph(self, on):
+        if demo.ACTIVE:
+            return
         try:
             SETTINGS_FILE.write_text(json.dumps({"graph": bool(on)}), encoding="utf-8")
         except OSError as e:

@@ -28,6 +28,9 @@ class MarketsTest(unittest.TestCase):
         patcher = patch.dict(markets._latest, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
+        patcher = patch.object(markets, "_checked", None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def get(self, answer):
         with patch.object(markets.httpx, "get", side_effect=answer):
@@ -65,6 +68,37 @@ class MarketsTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ToolError, "could not be reached"):
             self.get(changed)
+
+    def overview(self, answer):
+        with patch.object(markets.httpx, "get", side_effect=answer) as get:
+            return markets.get_market_overview(), get.call_count
+
+    def test_the_overview_reuses_what_the_dashboard_loaded(self):
+        self.get(reply)
+        overview, requests = self.overview(AssertionError)
+        self.assertEqual(requests, 0)
+        self.assertEqual(
+            [(i["name"], i["points"]) for i in overview["indices"]],
+            [("S&P 500", 7000.5), ("DAX", 26000), ("Nifty 50", 25000)],
+        )
+        self.assertEqual(overview["indices"][0]["change_on_that_day_percent"], -0.25)
+
+    def test_the_overview_gives_the_date(self):
+        overview, _ = self.overview(reply)
+        when = datetime.fromtimestamp(1800000000)
+        day = f"{when:%A} {when.day} {when:%B}"
+        self.assertEqual(overview["indices"][1]["figures_from"], f"{day}, {when:%H:%M}")
+        self.assertIn(day, overview["you_must_mention"])
+
+    def test_the_overview_loads_figures_that_are_absent_or_old(self):
+        self.assertEqual(self.overview(reply)[1], 3)
+        self.assertEqual(self.overview(reply)[1], 0)
+        markets._checked -= markets.FRESH_SECONDS + 1
+        self.assertEqual(self.overview(reply)[1], 3)
+
+    def test_the_overview_says_when_yahoo_is_down(self):
+        with self.assertRaisesRegex(ToolError, "could not be reached"):
+            self.overview(httpx.ConnectError("down"))
 
 
 def listing(symbol, name, exchange="XETRA", kind="EQUITY"):

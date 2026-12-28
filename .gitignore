@@ -6,4 +6,5 @@ __pycache__/
 .job_state.json
 .hud_settings.json
 .dashboard.log
+.demo.log
 *service-account*.json
