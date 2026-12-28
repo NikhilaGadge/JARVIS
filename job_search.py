@@ -11,11 +11,15 @@ from errors import ToolError
 SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
 VALUES_URL = "https://sheets.googleapis.com/v4/spreadsheets/{}/values/Jobs!A:R"
 COLUMNS = (
-    "Date found", "Title", "Company", "Open status", "Link",
+    "Date found", "Title", "Company", "Fit (1-10)", "Open status", "Link",
     "CV + letter made", "Applied on", "Status", "Status date", "Notes",
 )
 # Any other status, such as "Interview", is treated as a reply needing action.
 ROUTINE_STATUSES = {"", "not yet", "applied", "rejected", "closed", "posting closed"}
+GOOD_FIT = 7  # lowest fit score worth naming
+MAX_NAMED = 10  # open jobs named, best first; the rest are only counted
+# Company cells can carry notes: "Name (note)" or "Name – note".
+COMPANY_NOTE = re.compile(r"\s*[(\[\n]|\s+[–—-]\s")
 # Email updates are logged in Notes as "[auto 10.12.] what happened".
 AUTO_NOTE = re.compile(r"\[auto (\d{1,2})\.(\d{1,2})\.\]")
 NOT_A_REPLY = re.compile(r"Eingangsbestätigung|Absage|reject", re.IGNORECASE)
@@ -79,6 +83,16 @@ def parse_date(text):
         return None
 
 
+def company_name(job):
+    """Return the company without any notes, or the job title if it's blank."""
+    return COMPANY_NOTE.split(job["Company"], maxsplit=1)[0].strip() or job["Title"]
+
+
+def fit_score(job):
+    match = re.match(r"\d+(?:[.,]\d+)?", job["Fit (1-10)"])
+    return float(match[0].replace(",", ".")) if match else 0.0
+
+
 def job_key(job):
     return job["Link"] or f"{job['Company']}|{job['Title']}|{job['Date found']}"
 
@@ -124,13 +138,13 @@ def summarise(jobs, today, baseline):
     since = baseline[0] if baseline else today - timedelta(days=1)
     before = baseline[1] if baseline else {}
     new_jobs, rejections, replies = 0, [], []
-    ready, undecided, responses = [], 0, []
+    ready, undecided, responses, good_fits = [], 0, [], []
 
     def is_recent(text):
         return (parse_date(text) or date.min) >= since
 
     for job in jobs:
-        company = job["Company"] or job["Title"]
+        company = company_name(job)
         status = job["Status"].casefold()
         old_status, old_notes = before.get(job_key(job), ("", 0))
         notes = auto_notes(job, today)
@@ -160,7 +174,11 @@ def summarise(jobs, today, baseline):
                 ready.append(company)
             else:
                 undecided += 1
+            if fit_score(job) >= GOOD_FIT:
+                good_fits.append(job)
 
+    # Best fit first, and the newest first among equals.
+    good_fits.sort(key=lambda job: (fit_score(job), job["Date found"]), reverse=True)
     return {
         "since": since.isoformat(),
         "new_jobs_found": new_jobs,
@@ -171,6 +189,11 @@ def summarise(jobs, today, baseline):
             "replies_to_handle": responses,
             "ready_to_send": ready,
             "jobs_to_decide_on": undecided,
+            "good_fit_open_jobs": len(good_fits),
+            "best_open_jobs": [
+                {"company": company_name(job), "fit": fit_score(job)}
+                for job in good_fits[:MAX_NAMED]
+            ],
         },
     }
 

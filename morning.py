@@ -7,7 +7,7 @@ from pathlib import Path
 
 from apple_calendar import get_todays_events
 from errors import ToolError
-from job_search import get_job_search_summary
+from job_search import GOOD_FIT, get_job_search_summary
 from tools import get_weather
 
 # Recent advice, kept so the model can avoid repeating itself.
@@ -164,6 +164,23 @@ def name_list(names, limit=3):
     return " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
 
 
+def jobs_by_fit(jobs):
+    """Name jobs grouped by score: 'Fit 8: Zurich (2 jobs), BMW; fit 7.5: Bosch'."""
+    groups = {}
+    for job in jobs:
+        companies = groups.setdefault(job["fit"], {})
+        companies[job["company"]] = companies.get(job["company"], 0) + 1
+    text = "; ".join(
+        f"fit {fit:g}: "
+        + ", ".join(
+            name if count == 1 else f"{name} ({count} jobs)"
+            for name, count in companies.items()
+        )
+        for fit, companies in groups.items()
+    )
+    return text[:1].upper() + text[1:]
+
+
 def jobs_summary(today):
     try:
         jobs = get_job_search_summary()
@@ -189,19 +206,14 @@ def jobs_summary(today):
         text += " No new rejections or replies."
 
     waiting = jobs["waiting_for_user"]
-    actions = []
-    if waiting["replies_to_handle"]:
-        actions.append(f"replies from {name_list(waiting['replies_to_handle'])}")
-    if waiting["ready_to_send"]:
-        ready = waiting["ready_to_send"]
-        actions.append(
-            f"{counted(len(ready), 'application')} ready to send, for {name_list(ready)}"
-        )
-    if waiting["jobs_to_decide_on"]:
-        actions.append(f"{counted(waiting['jobs_to_decide_on'], 'job')} to decide on")
-    if actions:
-        return f"{text} Waiting for you: {'; '.join(actions)}."
-    return f"{text} Nothing is waiting for you."
+    total, best = waiting["good_fit_open_jobs"], waiting["best_open_jobs"]
+    if not total:
+        return f"{text} No open jobs with a fit of {GOOD_FIT} or higher are waiting for you."
+    text += (
+        f" Waiting for you: {counted(total, 'open job')} with a fit of {GOOD_FIT} "
+        f"or higher. {jobs_by_fit(best)}"
+    )
+    return f"{text}, and {total - len(best)} more." if total > len(best) else f"{text}."
 
 
 def briefing(salutation, now, ask_model):
