@@ -107,7 +107,7 @@ On your computer, `.env` holds your passwords, `.job_state.json` remembers your 
 
 ## How it works
 
-1. `jarvis.py` sends your message to a model on Groq, along with a list of tools it may use.
+1. `chat.py` sends your message to a model on Groq, along with a list of tools it may use.
 2. If the model needs facts, it asks for a tool. Jarvis runs it on your computer and sends back the result.
 3. The reply is printed as it arrives, then spoken in the background.
 
@@ -117,7 +117,9 @@ Groq's free plan limits requests per minute and per day. A brief takes about fiv
 
 | File | Purpose |
 | --- | --- |
-| `jarvis.py` | Chat loop and personality |
+| `jarvis.py` | Terminal chat |
+| `chat.py` | Conversation and personality |
+| `dashboard.py`, `hud/` | Dashboard window, opened with `jarvis --hud` |
 | `config.py` | Your name, nickname and city, from `.env` |
 | `tools.py` | Tools the model can use, and the weather |
 | `morning.py` | Morning brief |

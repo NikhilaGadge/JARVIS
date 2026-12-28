@@ -5,14 +5,18 @@ is typed, the normal Windows line editor takes over and Space is just a space.
 """
 
 import array
+import contextlib
 import ctypes
 import io
 import os
+import queue
 import sys
 import tempfile
+import threading
 import time
 import uuid
 import wave
+from concurrent.futures import Future
 from ctypes import wintypes
 
 import httpx
@@ -20,12 +24,19 @@ from groq import APIConnectionError, APIError, AuthenticationError
 
 from voice import mci
 
-WHISPER_MODEL = "whisper-large-v3-turbo"
+WHISPER_MODEL = "whisper-large-v3"
 LANGUAGE = "en"  # naming it is more reliable than detection for short clips
+# Words the user says often, written as speech, which makes Whisper expect them.
+VOCABULARY = (
+    "Jarvis, read my morning brief. Yes, do it now. Now, please. Not now, later. "
+    "What's on my to-do list? Give me the job update."
+)
 SAMPLE_RATE = 16000  # what Whisper uses internally
-MIN_SECONDS = 0.4  # anything shorter is a stray tap
+TAIL_SECONDS = 0.25  # recorded after letting go, so the last word is whole
+MIN_SECONDS = 0.4 + TAIL_SECONDS  # anything shorter is a stray tap
 MAX_SECONDS = 120
 SILENCE_PEAK = 100  # out of 32767; Whisper invents words when given silence
+REOPEN_SECONDS = 60  # how often the waiting microphone is refreshed
 POLL_SECONDS = 0.02
 
 STD_INPUT_HANDLE = -10
@@ -92,12 +103,67 @@ def wait_for_key():
             return "talk"
 
 
-def record_while_held():
-    """Record the microphone until Space is released. Return WAV data."""
-    alias = f"jarvisrec{uuid.uuid4().hex}"
-    fd, path = tempfile.mkstemp(suffix=".wav", prefix="jarvis-")
-    os.close(fd)
-    try:
+class Microphone:
+    """A microphone kept ready, so the first word isn't cut off.
+
+    Opening one can take over half a second, so that is done ahead of time.
+    Windows doesn't switch it on until recording starts. The Windows recorder
+    only answers to the thread that opened it, so one thread does all the work.
+    """
+
+    def __init__(self):
+        self._requests = queue.Queue()
+        self._thread = None
+
+    def prepare(self):
+        if not self._thread:
+            self._thread = threading.Thread(target=self._run, daemon=True)
+            self._thread.start()
+
+    def record_while(self, held, on_start):
+        """Record for as long as held() is true. Return WAV data."""
+        self.prepare()
+        cancelled = threading.Event()
+        result = Future()
+        self._requests.put((lambda: held() and not cancelled.is_set(), on_start, result))
+        try:
+            while not result.done():
+                time.sleep(POLL_SECONDS)  # lets Ctrl+C through
+        except KeyboardInterrupt:
+            cancelled.set()
+            raise
+        return result.result()
+
+    def _run(self):
+        while True:
+            try:
+                alias = self._open()
+            except OSError:
+                alias = None  # reported if it still fails when needed
+            try:
+                request = self._requests.get(timeout=REOPEN_SECONDS)
+            except queue.Empty:
+                self._close(alias)  # another microphone may be plugged in now
+                continue
+            held, on_start, result = request
+            try:
+                try:
+                    if not alias:
+                        raise OSError("not ready")
+                    mci(f"record {alias}")
+                except OSError:  # unplugged, or the laptop has been asleep
+                    self._close(alias)
+                    alias = self._open()
+                    mci(f"record {alias}")
+                on_start()
+                result.set_result(self._record(alias, held))
+            except Exception as e:
+                result.set_exception(e)
+            finally:
+                self._close(alias)
+
+    def _open(self):
+        alias = f"jarvisrec{uuid.uuid4().hex}"
         mci(f"open new type waveaudio alias {alias}")
         try:
             mci(
@@ -105,19 +171,35 @@ def record_while_held():
                 f"channels 1 samplespersec {SAMPLE_RATE} "
                 f"bytespersec {SAMPLE_RATE * 2} alignment 2"
             )
-            mci(f"record {alias}")
-            print("\rYou: [listening]", end="", flush=True)
-            deadline = time.monotonic() + MAX_SECONDS
-            while space_is_down() and time.monotonic() < deadline:
-                time.sleep(POLL_SECONDS)
-            mci(f"stop {alias}")
+            mci(f"cue {alias} input")
+        except OSError:
+            self._close(alias)
+            raise
+        return alias
+
+    def _close(self, alias):
+        if alias:
+            with contextlib.suppress(OSError):
+                mci(f"close {alias}")
+
+    def _record(self, alias, held):
+        deadline = time.monotonic() + MAX_SECONDS
+        while held() and time.monotonic() < deadline:
+            time.sleep(POLL_SECONDS)
+        time.sleep(TAIL_SECONDS)
+        mci(f"stop {alias}")
+        fd, path = tempfile.mkstemp(suffix=".wav", prefix="jarvis-")
+        os.close(fd)
+        try:
             mci(f'save {alias} "{path}"')
+            self._close(alias)  # Windows holds on to the file until then
+            with open(path, "rb") as f:
+                return f.read()
         finally:
-            mci(f"close {alias}")
-        with open(path, "rb") as f:
-            return f.read()
-    finally:
-        os.remove(path)
+            os.remove(path)
+
+
+microphone = Microphone()
 
 
 def problem_with(audio):
@@ -137,25 +219,28 @@ def transcribe(client, audio):
         file=("speech.wav", audio),
         model=WHISPER_MODEL,
         language=LANGUAGE,
+        prompt=VOCABULARY,
         temperature=0,
         timeout=30,
     ).text.strip()
 
 
-def listen(client):
-    """Record and transcribe one message. Return '' if there wasn't one."""
-    text, problem = "", None
+def capture(client, held, on_status):
+    """Record and transcribe one message. Return (text, problem).
+
+    on_status is told when Jarvis is 'listening' and then 'transcribing'.
+    """
+    text = ""
     try:
-        audio = record_while_held()
+        audio = microphone.record_while(
+            held, on_start=lambda: on_status("listening")
+        )
         problem = problem_with(audio)
         if not problem:
-            print("\rYou: [transcribing]", end="", flush=True)
+            on_status("transcribing")
             text = transcribe(client, audio)
             problem = None if text else "I didn't catch that."
-    except KeyboardInterrupt:
-        problem = "Cancelled"
     except AuthenticationError:
-        print()
         raise
     except (APIConnectionError, httpx.HTTPError):
         problem = "Could not reach Groq. Check your connection and try again."
@@ -163,23 +248,39 @@ def listen(client):
         problem = f"Groq error: {e.message}"
     except OSError as e:
         problem = f"Could not record. Check your microphone. {e}"
+    return text, problem
+
+
+def listen(client):
+    """Take one message while Space is held. Return '' if there wasn't one."""
+    try:
+        text, problem = capture(
+            client,
+            held=space_is_down,
+            on_status=lambda status: print(f"\rYou: [{status}]", end="", flush=True),
+        )
+    except KeyboardInterrupt:
+        text, problem = "", "Cancelled"
+    except AuthenticationError:
+        print()
+        raise
     # The spaces wipe the status, which can be longer than the text.
     print(f"\r{' ' * 20}\rYou: {text or f'[{problem}]'}")
     return text
 
 
 def read_message(client, on_talk):
-    """Return the next typed or spoken message.
+    """Return the next message, and whether it was spoken.
 
     on_talk runs just before recording, so Jarvis can stop speaking first.
     """
     if not sys.stdin.isatty():
-        return input("You: ").strip()
+        return input("You: ").strip(), False
     while True:
         print("You: ", end="", flush=True)
         if wait_for_key() == "type":
-            return input().strip()
+            return input().strip(), False
         on_talk()
         text = listen(client)
         if text:
-            return text
+            return text, True

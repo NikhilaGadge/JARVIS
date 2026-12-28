@@ -4,11 +4,15 @@ The page calls the methods of Api directly, so there is no web server and
 nothing for other devices to connect to.
 """
 
+import json
+import queue
+import threading
 from pathlib import Path
 
 import webview
 
 from apple_calendar import get_todays_events
+from conversation import Conversation
 from errors import ToolError
 from job_search import get_job_search_summary
 from todo import get_open_tasks
@@ -26,7 +30,38 @@ def result_of(function, **options):
 
 
 class Api:
-    """What the page may ask for. None of it changes the calendar or sheet."""
+    """What the page may ask for. None of it changes the calendar or sheet.
+
+    pywebview runs each call in a thread of its own. Names starting with an
+    underscore are hidden from the page.
+    """
+
+    def __init__(self):
+        self._window = None
+        self._events = queue.Queue()  # for the page, in order
+        self._conversation = Conversation(self._events.put, close=self._close)
+        self._started = False
+        self._closing = threading.Event()
+
+    def start(self):
+        """Begin the conversation, once the page is ready to show it."""
+        if self._started:
+            return
+        self._started = True
+        threading.Thread(target=self._send_events, daemon=True).start()
+        self._conversation.start()
+
+    def send(self, message):
+        return self._conversation.send(message)
+
+    def talk(self, press):
+        return self._conversation.talk(press)
+
+    def release(self, press):
+        self._conversation.release(press)
+
+    def interrupt(self):
+        self._conversation.interrupt()
 
     def weather(self):
         return result_of(get_weather)
@@ -40,16 +75,33 @@ class Api:
     def jobs(self):
         return result_of(get_job_search_summary)
 
+    def _send_events(self):
+        while True:
+            event = self._events.get()
+            if self._closing.is_set():
+                return  # the page is going away
+            self._window.run_js(f"receive({json.dumps(event)})")
+
+    def _shut_down(self):
+        self._closing.set()
+        self._conversation.shut_down()
+
+    def _close(self):
+        # Closing waits a moment, so the page's own call can finish first.
+        threading.Timer(0.2, self._window.destroy).start()
+
 
 def run():
     """Open the dashboard and wait until it is closed."""
-    webview.create_window(
+    api = Api()
+    api._window = webview.create_window(
         "Jarvis",
         PAGE.as_uri(),
-        js_api=Api(),
+        js_api=api,
         width=1280,
         height=800,
-        min_size=(960, 640),
+        min_size=(960, 720),
         background_color="#000000",
     )
+    api._window.events.closing += api._shut_down
     webview.start()

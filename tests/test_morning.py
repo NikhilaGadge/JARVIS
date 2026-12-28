@@ -245,6 +245,33 @@ class ConversationTest(LogTestCase):
         self.assertIn("don't want", self.brief.note)
         self.assertIn("dragon", self.brief.respond("Read my brief please", ""))
 
+    def test_a_spoken_no_may_have_been_now(self):
+        for message in ("No.", "Do it, no.", "Know"):
+            self.brief.stage = morning.JOBS_OFFERED
+            self.brief.asked_again = False
+            text = self.brief.respond(message, "Now, or later?", spoken=True)
+            self.assertIn(text, morning.ASK_AGAIN["jobs"])
+            self.assertEqual(self.brief.stage, morning.JOBS_OFFERED)
+
+    def test_a_second_spoken_no_is_accepted(self):
+        self.brief.stage = morning.BRIEF_OFFERED
+        text = self.brief.respond("No.", "Shall I?", spoken=True)
+        self.assertIsNone(self.brief.respond("No.", text, spoken=True))
+        self.assertEqual(self.brief.stage, morning.IDLE)
+
+    def test_a_clear_or_typed_no_is_accepted_at_once(self):
+        for message, spoken in (("No", False), ("No thanks", True), ("Not now", True)):
+            self.brief.stage = morning.BRIEF_OFFERED
+            self.brief.asked_again = False
+            self.assertIsNone(self.brief.respond(message, "Shall I?", spoken))
+            self.assertEqual(self.brief.stage, morning.IDLE)
+
+    def test_a_garbled_answer_is_asked_for_again(self):
+        self.brief.stage = morning.BRIEF_OFFERED
+        text = self.brief.respond("Gnaw.", "Shall I?", spoken=True)
+        self.assertIn(text, morning.ASK_AGAIN["brief"])
+        self.assertEqual(self.brief.stage, morning.BRIEF_OFFERED)
+
     def test_changing_the_subject_gets_one_reminder(self):
         self.start()
         self.assertIsNone(self.brief.respond("Tell me a joke", "Shall I?"))

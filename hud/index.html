@@ -20,6 +20,19 @@
 
   <main>
     <div class="column">
+      <div id="face">
+        <svg id="ring" viewBox="-200 -200 400 400" role="img" aria-label="Jarvis">
+          <!-- pathLength makes each dash pattern repeat exactly around its circle. -->
+          <circle class="spin ticks" r="188" pathLength="360" />
+          <circle class="spin reverse arcs" r="172" pathLength="360" />
+          <circle class="spin dashes" r="152" pathLength="360" />
+          <circle class="spin reverse fast sweep" r="134" pathLength="360" />
+          <circle class="core" r="112" />
+          <circle class="inner" r="100" />
+          <text y="11">JARVIS</text>
+        </svg>
+        <p id="status" role="status">Starting up</p>
+      </div>
       <section class="today">
         <h2>Today</h2>
         <div id="events" class="content"><p class="dim">Checking</p></div>
@@ -30,16 +43,7 @@
       </section>
     </div>
 
-    <svg id="ring" viewBox="-200 -200 400 400" role="img" aria-label="Jarvis">
-      <!-- pathLength makes each dash pattern repeat exactly around its circle. -->
-      <circle class="spin ticks" r="188" pathLength="360" />
-      <circle class="spin reverse arcs" r="172" pathLength="360" />
-      <circle class="spin dashes" r="152" pathLength="360" />
-      <circle class="spin reverse fast sweep" r="134" pathLength="360" />
-      <circle class="core" r="112" />
-      <circle class="inner" r="100" />
-      <text y="7">JARVIS</text>
-    </svg>
+    <div id="conversation" role="log" aria-label="Conversation" tabindex="0"></div>
 
     <div class="column">
       <section>
@@ -48,6 +52,17 @@
       </section>
     </div>
   </main>
+
+  <form id="bar" autocomplete="off">
+    <button id="talk" type="button" disabled title="Hold to talk, or hold Space">
+      Talk <kbd>Space</kbd>
+    </button>
+    <input id="message" type="text" placeholder="Message Jarvis" aria-label="Message">
+    <button id="send" disabled>Send</button>
+    <button id="interrupt" type="button" disabled title="Stop Jarvis speaking">
+      Interrupt
+    </button>
+  </form>
 
   <script src="hud.js"></script>
 </body>

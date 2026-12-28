@@ -489,6 +489,19 @@ KEYWORDS = {"brief": r"\bbrief", "jobs": r"\bjobs?\b"}
 YES = {"yes", "yeah", "yep", "sure", "ok", "okay", "please", "now", "go", "read"}
 NO = {"no", "nope", "not", "later", "don", "skip"}
 FILLER = {"please", "jarvis", "on", "ahead", "then", "it", "maybe"}
+THANKS = {"thanks", "thank"}
+SHORT_ANSWER = 4  # words; longer answers are clear enough to act on
+# Asks for answers that don't sound alike, as "now" and "no" do.
+ASK_AGAIN = {
+    "brief": (
+        "Sorry, I didn't quite catch that. Yes to hear the brief, or later to leave it?",
+        "My ears must need polishing. Is that a yes to the brief, or later?",
+    ),
+    "jobs": (
+        "Sorry, I didn't quite catch that. Yes to hear the job update, or later?",
+        "My ears must need polishing. Is that a yes to the job update, or later?",
+    ),
+}
 PLAIN_OFFER = "Your brief is ready. Shall I read it?"
 
 
@@ -499,6 +512,7 @@ class MorningBrief:
         self.ask_model = ask_model
         self.stage = IDLE
         self.reminded = False
+        self.asked_again = False
         self.note = None  # guidance for the model's next ordinary reply
 
     def greet(self, now, start=False):
@@ -524,15 +538,24 @@ class MorningBrief:
         """Handle /morning: start the conversation, or skip ahead to the brief."""
         return self.greet(now, start=True) if self.stage == IDLE else self.read_brief()
 
-    def respond(self, message, last_reply):
+    def respond(self, message, last_reply, spoken=False):
         """Return the next part of the brief, or None if this is ordinary chat.
+
+        A spoken answer may have been misheard, so an unclear one is asked for
+        again instead of being taken as a no.
 
         For ordinary chat, self.note says what else the reply should do.
         """
         self.note = None
         offered = {BRIEF_OFFERED: "brief", JOBS_OFFERED: "jobs"}.get(self.stage)
         if offered:
-            answer = self.understand(offered, message, last_reply)
+            answer = "unclear"
+            if not (spoken and self.may_be_misheard(message)):
+                answer = self.understand(offered, message, last_reply)
+            if answer == "unclear":
+                self.asked_again = True
+                return random.choice(ASK_AGAIN[offered])
+            self.asked_again = False
             if answer == "yes":
                 return self.read(offered)
             if answer == "no" and offered == "jobs":
@@ -584,8 +607,21 @@ class MorningBrief:
         self.stage = BRIEF_OFFERED
         return PLAIN_OFFER
 
+    def may_be_misheard(self, message):
+        """Return whether a spoken answer could be "now" heard as "no".
+
+        Once he has asked again, a no is taken at its word.
+        """
+        words = re.findall(r"[a-z]+", message.casefold())
+        return (
+            not self.asked_again
+            and len(words) <= SHORT_ANSWER
+            and not {"no", "know", "nah"}.isdisjoint(words)
+            and (THANKS | {"not", "don", "later", "now"}).isdisjoint(words)
+        )
+
     def understand(self, subject, message, last_reply):
-        """Return 'yes', 'no' or 'other': does the user want this read now?"""
+        """Does the user want this read now? Return 'yes', 'no', 'other' or 'unclear'."""
         words = set(re.findall(r"[a-z]+", message.casefold()))
         # Plain answers don't need the model, which allows few requests a minute.
         if words and words <= YES | FILLER and words & YES:
@@ -599,14 +635,21 @@ class MorningBrief:
                 f"The user answered: {json.dumps(message)}\n"
                 'Reply with a JSON object with the key "answer". Its value is '
                 '"yes" if they want it now, "no" if they only decline it or put '
-                'it off, or "other" if they say or ask for anything else, '
+                'it off, "unclear" if it may be misheard speech or makes no sense '
+                'as an answer, or "other" if they say or ask for anything else, '
                 "such as one particular fact.",
                 temperature=0,
             )
         )
-        if reply.get("answer") in ("yes", "no", "other"):
-            return reply["answer"]
-        return "no" if words & NO else "yes" if words & YES else "other"
+        length = len(message.split())
+        answer = reply.get("answer")
+        if answer in ("yes", "no", "other"):
+            return answer
+        if answer == "unclear":
+            return answer if length <= SHORT_ANSWER else "other"
+        if words & NO:
+            return "no"
+        return "yes" if words & YES else "unclear" if length == 1 else "other"
 
     def read(self, subject):
         return self.read_brief() if subject == "brief" else self.read_jobs()

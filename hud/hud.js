@@ -126,7 +126,124 @@ function renderJobs(jobs) {
   );
 }
 
+const conversation = document.getElementById("conversation");
+const talkButton = document.getElementById("talk");
+const messageBox = document.getElementById("message");
+const statusLines = { offline: "Chat is offline" };
+let state = "offline";
+let ready = false; // whether Jarvis can take a message
+let reply = null; // the message Jarvis is in the middle of writing
+let press = 0; // counts Talk presses, so Python can match each release
+let talking = false;
+
+function addMessage(kind, speaker, text) {
+  const words = make("", text);
+  conversation.append(make(`message ${kind}`, make("speaker", speaker), words));
+  return words;
+}
+
+const receivers = {
+  user: ({ text }) => addMessage("user", "You", text),
+  text({ text }) {
+    reply ??= addMessage("jarvis", "Jarvis", "");
+    reply.append(text);
+  },
+  problem({ text }) {
+    reply = null;
+    addMessage("problem", "Notice", text);
+  },
+  end() {
+    reply = null;
+  },
+  clear: () => conversation.replaceChildren(),
+  status({ lines }) {
+    Object.assign(statusLines, lines);
+    show("status", statusLines[state]);
+  },
+  state(event) {
+    ({ state, ready } = event);
+    document.body.dataset.state = state;
+    show("status", statusLines[state]);
+    talkButton.disabled = !ready && !talking;
+    document.getElementById("send").disabled = !ready;
+    document.getElementById("interrupt").disabled = !event.interruptible;
+  },
+};
+
+/** Called by Python whenever something happens in the conversation. */
+function receive(event) {
+  const { scrollHeight, scrollTop, clientHeight } = conversation;
+  const atEnd = scrollHeight - scrollTop - clientHeight < 40;
+  receivers[event.type](event);
+  // Don't pull the user back down while they are reading earlier messages.
+  if (atEnd || event.type === "user") {
+    conversation.scrollTop = conversation.scrollHeight;
+  }
+}
+
+function startTalking() {
+  if (ready && !talking) {
+    talking = true;
+    pywebview.api.talk(++press);
+  }
+}
+
+function stopTalking() {
+  if (talking) {
+    talking = false;
+    pywebview.api.release(press);
+  }
+}
+
+async function sendMessage(event) {
+  event.preventDefault();
+  const text = messageBox.value.trim();
+  if (!text || !ready) {
+    return;
+  }
+  messageBox.value = "";
+  const accepted = await pywebview.api.send(text);
+  if (!accepted && !messageBox.value) {
+    messageBox.value = text;
+  }
+}
+
+talkButton.addEventListener("pointerdown", (event) => {
+  if (event.button === 0) {
+    talkButton.setPointerCapture(event.pointerId);
+    startTalking();
+  }
+});
+talkButton.addEventListener("lostpointercapture", stopTalking);
+// Space talks unless something has been typed, when it is just a space.
+document.addEventListener("keydown", (event) => {
+  if (event.code !== "Space" || (event.target === messageBox && messageBox.value)) {
+    return;
+  }
+  event.preventDefault();
+  if (!event.repeat) {
+    startTalking();
+  }
+});
+document.addEventListener("keyup", (event) => {
+  if (event.code === "Space") {
+    if (event.target !== messageBox) {
+      event.preventDefault(); // a focused button would be clicked
+    }
+    stopTalking();
+  }
+});
+window.addEventListener("blur", stopTalking);
+window.addEventListener("resize", () => {
+  conversation.scrollTop = conversation.scrollHeight;
+});
+document.getElementById("bar").addEventListener("submit", sendMessage);
+document.getElementById("interrupt").addEventListener("click", () => {
+  pywebview.api.interrupt();
+});
+
 function start() {
+  pywebview.api.start();
   const problemIn = (id) => (problem) => fill(id, make("dim", problem));
   keepUpdated("weather", 15, renderWeather, renderWeatherProblem);
   keepUpdated("events", 10, renderEvents, problemIn("events"));
