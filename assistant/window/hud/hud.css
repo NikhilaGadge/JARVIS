@@ -1,10 +1,32 @@
+/* Kept in this folder, so nothing is fetched from the internet. */
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 300;
+  src: url("lib/fonts/chakra-petch-300.woff2");
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 400;
+  src: url("lib/fonts/chakra-petch-400.woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 300;
+  src: url("lib/fonts/jetbrains-mono-300.woff2");
+}
+
 /* The ring has the exact centre of the window. Everything else is placed around
    it, so nothing can push it aside. */
 :root {
   --blue: #5fd4ff;
   --bright: #d8f5ff;
+  --text: #b4dcec; /* softer than the headline figures */
   --dim: #5a94ad;
   --backing: #000000e0; /* hides the graph behind text */
+
+  --mono: 300 1em "JetBrains Mono", Consolas, monospace; /* figures and times */
 
   --edge: 16px;
   --bar: 42px;
@@ -26,7 +48,7 @@ body {
     radial-gradient(circle at 1px 1px, #5fd4ff1f 1px, transparent 1.5px) 0 0 / 28px 28px,
     radial-gradient(circle, #04202e, #000 60%);
   color: var(--blue);
-  font: 12px Bahnschrift, "Segoe UI", sans-serif;
+  font: 300 12px "Chakra Petch", Bahnschrift, "Segoe UI", sans-serif;
   letter-spacing: 0.14em;
   line-height: 1.5;
   text-transform: uppercase;
@@ -164,7 +186,7 @@ body {
 h1 {
   color: var(--bright);
   font-size: calc(0.085 * var(--ring));
-  font-weight: 400;
+  font-weight: 300;
   letter-spacing: 0.3em;
   text-indent: 0.3em; /* balances the space after the last letter */
   text-shadow: 0 0 18px var(--blue);
@@ -181,8 +203,9 @@ h1 {
   bottom: calc(var(--bar) + 2 * var(--edge));
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 22px; /* room to float */
   width: var(--side);
+  perspective: 900px;
 }
 
 /* Dots in the gaps between panels can be clicked. */
@@ -192,6 +215,35 @@ h1 {
 
 .side > * {
   pointer-events: auto;
+  transform: rotateY(var(--tilt));
+  transform-origin: var(--outside);
+  animation: float 9s ease-in-out infinite alternate;
+}
+
+/* Each floats at its own pace, so they never move as one block. */
+.side > :nth-child(2) {
+  animation-duration: 7s;
+  animation-delay: -3s;
+}
+
+.side > :nth-child(3) {
+  animation-duration: 8s;
+  animation-delay: -6s;
+}
+
+@keyframes float {
+  from {
+    transform: translateY(-4px) rotateY(var(--tilt));
+  }
+  to {
+    transform: translateY(5px) rotateY(calc(0.6 * var(--tilt)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side > * {
+    animation: none;
+  }
 }
 
 /* A thin line from each column to the scale beside the ring. */
@@ -212,10 +264,14 @@ h1 {
 }
 
 .left {
+  --tilt: 14deg; /* the side nearest the ring is further away */
+  --outside: left;
   left: var(--edge);
 }
 
 .right {
+  --tilt: -14deg;
+  --outside: right;
   right: var(--edge);
 }
 
@@ -231,11 +287,11 @@ h1 {
 
 .big {
   color: var(--bright);
-  font-size: 36px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
+  font: var(--mono);
+  font-size: 34px;
+  letter-spacing: 0;
   line-height: 1.2;
-  text-shadow: 0 0 16px var(--blue);
+  text-shadow: 0 0 14px #5fd4ff99;
 }
 
 .dim {
@@ -249,32 +305,32 @@ section {
   flex-direction: column;
   min-height: 90px;
   padding: 12px 14px;
-  border: 1px solid #12465c80;
-  background: linear-gradient(#5fd4ff1a, #5fd4ff08 60px), var(--backing);
-  box-shadow: inset 0 0 24px #1fa8e01a;
+  background: linear-gradient(160deg, #0d3a4fb3, #04141dcc 45%, #020a0fb3);
+  /* A lit top edge, and light cast below as if nothing held the panel up. */
+  box-shadow: inset 0 1px #5fd4ff40, 0 22px 28px -14px #1fa8e059;
 }
 
-/* Bright brackets on two opposite corners. */
+/* Fine brackets on two opposite corners. */
 section::before,
 section::after {
   content: "";
   position: absolute;
-  width: 16px;
-  height: 16px;
+  width: 12px;
+  height: 12px;
   border: solid var(--blue);
   pointer-events: none;
 }
 
 section::before {
-  top: -1px;
-  left: -1px;
-  border-width: 2px 0 0 2px;
+  top: -3px;
+  left: -3px;
+  border-width: 1px 0 0 1px;
 }
 
 section::after {
-  right: -1px;
-  bottom: -1px;
-  border-width: 0 2px 2px 0;
+  right: -3px;
+  bottom: -3px;
+  border-width: 0 1px 1px 0;
 }
 
 /* The to-do list gives way first, so today's events stay in view. */
@@ -286,14 +342,14 @@ section::after {
 h2 {
   margin-bottom: 10px;
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.24em;
+  font-weight: 400;
+  letter-spacing: 0.28em;
 }
 
 .content {
   min-height: 0;
   overflow-y: auto;
-  color: var(--bright);
+  color: var(--text);
   font-size: 14px;
   letter-spacing: 0.02em;
   line-height: 1.4;
@@ -309,6 +365,7 @@ h2 {
 
 .row {
   display: flex;
+  align-items: baseline;
   gap: 12px;
   padding: 5px 0;
 }
@@ -316,7 +373,8 @@ h2 {
 .row .label {
   flex: none;
   color: var(--blue);
-  font-variant-numeric: tabular-nums;
+  font: var(--mono);
+  font-size: 12px;
 }
 
 .stats {
@@ -330,10 +388,24 @@ h2 {
   gap: 12px;
 }
 
+/* A dotted line leads from each name to its number. */
+.stat > :first-child {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.stat > :first-child::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px dotted #5fd4ff59;
+}
+
 .number {
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 12px var(--blue);
+  color: var(--bright);
+  font: var(--mono);
+  font-size: 15px;
 }
 
 /* Always whole. The job list above it scrolls if space runs out. */
@@ -343,14 +415,18 @@ h2 {
 
 .index {
   display: grid;
-  grid-template-columns: 1fr auto 50px;
+  grid-template-columns: 1fr auto 54px;
   align-items: baseline;
   gap: 6px;
   padding: 2px 0;
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   white-space: nowrap;
+}
+
+.index > :nth-child(n + 2) {
+  font: var(--mono);
+  font-size: 12px;
 }
 
 .index .dim {
@@ -384,7 +460,7 @@ h2 {
   overflow-y: auto;
   color: var(--bright);
   font-size: 15px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   line-height: 1.4;
   scrollbar-color: #1c6480 transparent;
   scrollbar-width: thin;

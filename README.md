@@ -173,7 +173,7 @@ Groq's free plan limits requests per minute and per day. A brief takes about fiv
 | `desktop.py` | Title bar, icon and desktop shortcut |
 | **`tests/`** | Tests, with invented data |
 
-The graph is drawn by [force-graph](https://github.com/vasturiano/force-graph) (MIT), which is included in `assistant/window/hud/lib`.
+The graph is drawn by [force-graph](https://github.com/vasturiano/force-graph) (MIT), which is included in `assistant/window/hud/lib`. The lettering is [Chakra Petch](https://github.com/m4rc1e/Chakra-Petch) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), both under the SIL Open Font License and included in the same folder.
 
 Speech uses [edge-tts](https://github.com/rany2/edge-tts), an unofficial way to reach Microsoft Edge's online voices, so it could stop working one day.
 
