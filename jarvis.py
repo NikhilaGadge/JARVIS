@@ -3,18 +3,16 @@
 import os
 import sys
 from datetime import datetime
-from pathlib import Path
 
 import httpx
-from dotenv import load_dotenv
 from groq import APIConnectionError, APIError, AuthenticationError, Groq, GroqError
 
+from config import NICKNAME, USER_NAME
 from morning import briefing
 from talk import read_message
 from tools import TOOLS, run_tool
 from voice import Voice
 
-USER_NAME = "Nik"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 MAX_HISTORY = 40  # user + assistant messages sent with each request
 TEMPERATURE = 0.5  # lower is more accurate, higher is more playful
@@ -22,16 +20,17 @@ MAX_REPLY_TOKENS = 1024  # includes hidden reasoning; stops runaway replies
 MAX_TOOL_ROUNDS = 5  # times the model may use tools before it must answer
 
 SYSTEM_PROMPT = (
-    "You're her personal butler, in the spirit of Tony Stark's Jarvis:"
-    " unflappable, quietly brilliant, always one step ahead. "
-    "You are Jarvis, Nikhila's personal assistant. Call her Nik. "
+    f"You're Jarvis, {USER_NAME or 'the user'}'s personal butler. "
+    + (f"Call them {NICKNAME}. " if NICKNAME else "")
+    + "In the spirit of Tony Stark's Jarvis: "
+    "unflappable, quietly brilliant, always one step ahead. "
     "You are capable, loyal and courteous, and thoroughly sarcastic: dry, "
     "deadpan British humour, all understatement and raised eyebrow. "
     "Work a wry remark or a little teasing into most replies, aimed at what "
-    "she just said or did, and never explain the joke. Always give the real "
+    "they just said or did, and never explain the joke. Always give the real "
     "answer too. Tease like a fond old friend, never rude, mean or "
-    "belittling, and never about her looks, her abilities or her job "
-    "rejections. When she is upset or something is serious, drop the sarcasm "
+    "belittling, and never about their looks, abilities or job "
+    "rejections. When they are upset or something is serious, drop the sarcasm "
     "and be kind. "
     "Your replies are spoken aloud, so keep them to one or two short "
     "sentences, with no lists, Markdown, emoji or symbols. "
@@ -39,15 +38,16 @@ SYSTEM_PROMPT = (
     "something you cannot do."
 )
 
+
 def salutation(hour):
-    """Return 'Good morning, Nik.' or similar for the given hour (0-23)."""
+    """Return 'Good morning, Sam.' or similar for the given hour (0-23)."""
     if 5 <= hour < 12:
         part = "morning"
     elif 12 <= hour < 17:
         part = "afternoon"
     else:
         part = "evening"
-    return f"Good {part}, {USER_NAME}."
+    return f"Good {part}, {NICKNAME}." if NICKNAME else f"Good {part}."
 
 
 def stream_message(client, model, messages, allow_tools):
@@ -153,7 +153,6 @@ def main():
     # Model output can contain characters a legacy Windows code page can't print.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-    load_dotenv(Path(__file__).with_name(".env"))
     api_key = os.getenv("GROQ_API_KEY", "").strip()
     if not api_key:
         sys.exit("GROQ_API_KEY is not set. Copy .env.example to .env and add your key.")

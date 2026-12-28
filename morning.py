@@ -165,7 +165,7 @@ def name_list(names, limit=3):
 
 
 def jobs_by_fit(jobs):
-    """Name jobs grouped by score: 'Fit 8: Zurich (2 jobs), BMW; fit 7.5: Bosch'."""
+    """Name jobs grouped by score: 'Fit 8: Acme (2 jobs), Globex; fit 7.5: Initech'."""
     groups = {}
     for job in jobs:
         companies = groups.setdefault(job["fit"], {})

@@ -6,10 +6,10 @@ from datetime import datetime
 import httpx
 
 from apple_calendar import get_todays_events
+from config import DEFAULT_CITY
 from errors import ToolError
 from job_search import get_job_search_summary
 
-DEFAULT_CITY = "Bochum"
 DAYS = ("today", "tomorrow", "day_after_tomorrow")
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
