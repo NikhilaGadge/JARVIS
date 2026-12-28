@@ -20,7 +20,10 @@
 body {
   height: 100vh;
   overflow: hidden;
-  background: radial-gradient(circle, #04202e, #000 60%);
+  /* A faint grid of dots over a glow from the ring. */
+  background:
+    radial-gradient(circle at 1px 1px, #5fd4ff1f 1px, transparent 1.5px) 0 0 / 28px 28px,
+    radial-gradient(circle, #04202e, #000 60%);
   color: var(--blue);
   font: 12px Bahnschrift, "Segoe UI", sans-serif;
   letter-spacing: 0.14em;
@@ -49,7 +52,7 @@ body {
   position: fixed;
   top: 50%;
   left: 50%;
-  width: calc(0.7 * var(--ring));
+  width: calc(0.6 * var(--ring)); /* inside the dials */
   text-align: center;
   transform: translate(-50%, -50%);
 }
@@ -76,6 +79,23 @@ h1 {
   flex-direction: column;
   gap: 14px;
   width: var(--side);
+}
+
+/* A thin line from each column to the scale beside the ring. */
+.side::after {
+  content: "";
+  position: absolute;
+  top: calc(50vh - var(--edge));
+  left: 100%;
+  width: calc((100vw - 1.2 * var(--ring)) / 2 - var(--side) - var(--edge));
+  height: 1px;
+  background: linear-gradient(90deg, #5fd4ff26, var(--blue));
+}
+
+.right::after {
+  right: 100%;
+  left: auto;
+  transform: scaleX(-1);
 }
 
 .left {
@@ -105,13 +125,37 @@ h1 {
 
 /* Panels are as tall as their content, and scroll when space runs out. */
 section {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 90px;
   padding: 12px 14px;
-  border: 1px solid #12465c;
-  border-top-color: var(--blue);
-  background: linear-gradient(#5fd4ff1a, #5fd4ff05 60px);
+  border: 1px solid #12465c80;
+  background: linear-gradient(#5fd4ff1a, #5fd4ff08 60px);
+  box-shadow: inset 0 0 24px #1fa8e01a;
+}
+
+/* Bright brackets on two opposite corners. */
+section::before,
+section::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: solid var(--blue);
+  pointer-events: none;
+}
+
+section::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+section::after {
+  right: -1px;
+  bottom: -1px;
+  border-width: 0 2px 2px 0;
 }
 
 /* The to-do list gives way first, so today's events stay in view. */
@@ -122,8 +166,9 @@ section {
 
 h2 {
   margin-bottom: 10px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.24em;
 }
 
 .content {

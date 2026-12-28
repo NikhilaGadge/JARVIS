@@ -1,7 +1,8 @@
 /* The ring: thin glowing waves laid around a circle, moved by real sound.
 
-   Low sounds make big slow waves, high sounds small fast ripples. There are no
-   blur filters, and it draws less often while quiet, to go easy on the GPU. */
+   Low sounds make big slow waves, high sounds small fast ripples. Thin dials turn
+   slowly inside the waves, and a scale floats on either side. There are no blur
+   filters, and it draws less often while quiet, to go easy on the GPU. */
 
 const ring = (() => {
   const canvas = document.getElementById("ring");
@@ -26,10 +27,66 @@ const ring = (() => {
     colour: ["#5fd4ff", "#2f9fe8", "#9be8ff"][i % 3],
   }));
 
+  /* The dials are drawn once and then only turned, which costs very little. Sizes
+     are shares of the canvas. They stay between the words and the loudest waves. */
+  const TURN = 2 * Math.PI;
+  const INNER = [[-0.33, -0.33, 0.66, 0.66]]; // left, top, width, height
+  const dials = [
+    { // fine tick marks, with a longer one every tenth
+      speed: 1,
+      paint(stroke) {
+        for (let i = 0; i < 120; i++) {
+          const long = i % 10 === 0;
+          stroke(0.322 - (long ? 0.014 : 0.007), 0.322, i / 120, long ? 0.8 : 0.35);
+        }
+      },
+    },
+    { // a broken band and two long arcs
+      speed: -1.7,
+      paint(stroke, arc) {
+        for (let i = 0; i < 24; i++) {
+          if (i % 6 !== 5) {
+            arc(0.296, i / 24, (i + 0.6) / 24, i % 6 ? 0.22 : 0.6, 4);
+          }
+        }
+        arc(0.284, 0.02, 0.21, 0.7, 1.3);
+        arc(0.284, 0.55, 0.68, 0.7, 1.3);
+      },
+    },
+    { // a ring of dots
+      speed: 0.6,
+      paint(stroke) {
+        for (let i = 0; i < 90; i++) {
+          stroke(0.27, 0.2722, i / 90, 0.4);
+        }
+      },
+    },
+  ];
+  // Kept to the sides, where it clears the panels and the conversation.
+  const scale = {
+    areas: [[-0.48, -0.32, 0.14, 0.64], [0.34, -0.32, 0.14, 0.64]],
+    paint(stroke, arc) {
+      for (const side of [0, 0.5]) {
+        arc(0.47, side - 0.1, side + 0.1, 0.4, 1);
+        arc(0.476, side - 0.03, side + 0.03, 0.9, 2);
+        for (let i = -10; i <= 10; i++) {
+          stroke(0.47 - (i % 5 ? 0.007 : 0.014), 0.47, side + i / 100, i % 5 ? 0.35 : 0.8);
+        }
+      }
+    },
+  };
+  // Specks of light drifting around the ring.
+  const specks = Array.from({ length: 16 }, (_, i) => ({
+    angle: i * 2.4,
+    radius: 0.35 + 0.075 * Math.sin(i * 1.7),
+    speed: (i % 2 ? 1 : -1) * (0.4 + (i % 5) / 5),
+    size: 1 + (i % 3) * 0.6,
+  }));
+
   const target = { low: 0, mid: 0, high: 0 };
   const sound = { low: 0, mid: 0, high: 0 };
   // Each kind of movement keeps its own clock, so a change of speed never jumps.
-  const clock = { low: 0, mid: 0, high: 0, swirl: 0 };
+  const clock = { low: 0, mid: 0, high: 0, swirl: 0, dial: 0 };
   let swirl = 0; // 0 when still, 1 while thinking
   let state = "thinking";
   let heard = 0; // when the last reading came
@@ -38,6 +95,68 @@ const ring = (() => {
   function resize() {
     const sharpness = Math.min(window.devicePixelRatio, 1.5);
     canvas.width = canvas.height = Math.round(canvas.clientWidth * sharpness);
+    [...dials, scale].forEach(paint);
+  }
+
+  /** Draw a dial on a canvas of its own. Places around it go from 0 to 1. */
+  function paint(dial) {
+    const size = canvas.width;
+    dial.image = document.createElement("canvas");
+    dial.image.width = dial.image.height = size;
+    const pen = dial.image.getContext("2d");
+    pen.translate(size / 2, size / 2);
+    pen.strokeStyle = "#5fd4ff";
+    const line = (width, strength) => {
+      pen.lineWidth = (width * size) / 600;
+      pen.globalAlpha = strength;
+      pen.stroke();
+    };
+    const stroke = (inner, outer, place, strength) => {
+      const [x, y] = [Math.cos(place * TURN) * size, Math.sin(place * TURN) * size];
+      pen.beginPath();
+      pen.moveTo(inner * x, inner * y);
+      pen.lineTo(outer * x, outer * y);
+      line(1.2, strength);
+    };
+    const arc = (radius, from, to, strength, width) => {
+      pen.beginPath();
+      pen.arc(0, 0, radius * size, from * TURN, to * TURN);
+      line(width, strength);
+    };
+    dial.paint(stroke, arc);
+  }
+
+  /** Copy only the areas of a dial that hold something, which spares the GPU. */
+  function drawTurned({ image, areas = INNER }, angle) {
+    const middle = canvas.width / 2;
+    context.translate(middle, middle);
+    context.rotate(angle);
+    for (const area of areas) {
+      const [x, y, width, height] = area.map((share) => Math.round(share * canvas.width));
+      context.drawImage(image, x + middle, y + middle, width, height, x, y, width, height);
+    }
+    context.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  function drawDials(pixel, loud) {
+    context.globalAlpha = 0.6 + 0.4 * Math.max(loud, swirl);
+    for (const dial of dials) {
+      drawTurned(dial, clock.dial * dial.speed);
+    }
+    drawTurned(scale, 0.08 * Math.sin(clock.dial * 3));
+    const middle = canvas.width / 2;
+    context.fillStyle = "#9be8ff";
+    specks.forEach((speck, i) => {
+      const angle = speck.angle + clock.dial * speck.speed;
+      const radius = canvas.width * (speck.radius + 0.008 * Math.sin(clock.dial * 5 + i));
+      context.globalAlpha = 0.35 + 0.3 * Math.sin(clock.dial * 8 + i * 2);
+      context.beginPath();
+      context.arc(
+        middle + radius * Math.cos(angle), middle + radius * Math.sin(angle),
+        speck.size * pixel, 0, TURN,
+      );
+      context.fill();
+    });
   }
 
   /** Move a value towards another at a pace that doesn't depend on frame rate. */
@@ -63,6 +182,7 @@ const ring = (() => {
     clock.mid += pace * (0.6 + 2.2 * sound.mid);
     clock.high += pace * (0.8 + 5 * sound.high);
     clock.swirl += pace * 0.9;
+    clock.dial += pace * (0.07 + 0.3 * swirl); // the dials hurry while he thinks
   }
 
   function trace(line, index) {
@@ -97,6 +217,7 @@ const ring = (() => {
     const loud = Math.max(sound.low, sound.mid, sound.high);
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.globalCompositeOperation = "lighter"; // crossings shine
+    drawDials(pixel, loud);
     lines.forEach((line, index) => {
       trace(line, index);
       context.strokeStyle = line.colour;
