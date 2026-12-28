@@ -1,6 +1,6 @@
 # Jarvis
 
-A sarcastic butler for your Windows terminal. Type or talk to Jarvis, and it answers out loud. It can check the weather, my Apple Calendar and my job applications, and it gives me a morning briefing.
+A sarcastic assistant for your Windows terminal. Type or talk to Jarvis, and it answers out loud. It can check the weather, my Apple Calendar and my job applications, and it gives me a morning briefing.
 
 **Windows only.** Speech, the microphone and push-to-talk use Windows' own audio and keyboard functions, so Jarvis won't run on macOS or Linux.
 
