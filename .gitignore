@@ -2,5 +2,6 @@
 .venv/
 __pycache__/
 .advice_log.json
+.brief_log.json
 .job_state.json
 *service-account*.json

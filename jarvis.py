@@ -2,13 +2,21 @@
 
 import os
 import sys
+import time
 from datetime import datetime
 
 import httpx
-from groq import APIConnectionError, APIError, AuthenticationError, Groq, GroqError
+from groq import (
+    APIConnectionError,
+    APIError,
+    AuthenticationError,
+    Groq,
+    GroqError,
+    RateLimitError,
+)
 
 from config import NICKNAME, USER_NAME
-from morning import briefing
+from morning import Line, MorningBrief, compose
 from talk import read_message
 from tools import TOOLS, run_tool
 from voice import Voice
@@ -17,6 +25,8 @@ DEFAULT_MODEL = "openai/gpt-oss-120b"
 MAX_HISTORY = 40  # user + assistant messages sent with each request
 TEMPERATURE = 0.5  # lower is more accurate, higher is more playful
 MAX_REPLY_TOKENS = 1024  # includes hidden reasoning; stops runaway replies
+MAX_BRIEF_TOKENS = 3000  # the brief is several lines at once
+MAX_RATE_LIMIT_WAIT = 10  # seconds; any longer and the brief is read plainly
 MAX_TOOL_ROUNDS = 5  # times the model may use tools before it must answer
 
 SYSTEM_PROMPT = (
@@ -34,20 +44,15 @@ SYSTEM_PROMPT = (
     "and be kind. "
     "Your replies are spoken aloud, so keep them to one or two short "
     "sentences, with no lists, Markdown, emoji or symbols. "
+    "When they ask you to do something you can do, first confirm it in a few "
+    "words of your own, in the spirit of 'I'll take care of it' but never the "
+    "same twice, then give the result. If you can't do it, say so instead of "
+    "confirming. "
+    "When you give news of their job search, slip in one short, friendly "
+    "tease, not always in the same place. "
     "Be accurate, say so when you are unsure, and never claim to have done "
     "something you cannot do."
 )
-
-
-def salutation(hour):
-    """Return 'Good morning, Sam.' or similar for the given hour (0-23)."""
-    if 5 <= hour < 12:
-        part = "morning"
-    elif 12 <= hour < 17:
-        part = "afternoon"
-    else:
-        part = "evening"
-    return f"Good {part}, {NICKNAME}." if NICKNAME else f"Good {part}."
 
 
 def stream_message(client, model, messages, allow_tools):
@@ -81,9 +86,14 @@ def stream_message(client, model, messages, allow_tools):
     return "".join(parts), list(calls.values())
 
 
-def stream_reply(client, model, history):
-    """Print the reply, running any tools it needs, and return the full text."""
+def stream_reply(client, model, history, note=None):
+    """Print the reply, running any tools it needs, and return the full text.
+
+    note is extra guidance for this reply only.
+    """
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, *history[-MAX_HISTORY:]]
+    if note:
+        messages.append({"role": "system", "content": note})
     texts = []
     print("Jarvis: ", end="", flush=True)
     try:
@@ -127,26 +137,44 @@ def stream_reply(client, model, history):
     return " ".join(texts)
 
 
-def ask_once(client, model, prompt):
-    """Return a single short reply, or None if Groq can't provide one.
+def ask_once(client, model, prompt, temperature=1.0):
+    """Return a JSON reply as text, or None if Groq can't provide one.
 
-    Never retries, so the briefing stays quick and costs at most one request.
+    High temperatures give variety. Only a short rate limit is waited out, so
+    the brief stays quick.
     """
+    request = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": temperature,
+        "max_completion_tokens": MAX_BRIEF_TOKENS,
+        "response_format": {"type": "json_object"},
+    }
+    create = client.with_options(max_retries=0, timeout=15).chat.completions.create
     try:
-        response = client.with_options(max_retries=0, timeout=10).chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": prompt},
-            ],
-            temperature=1.0,  # variety matters more than precision here
-            max_completion_tokens=MAX_REPLY_TOKENS,
-        )
-    except (GroqError, httpx.HTTPError):
+        try:
+            response = create(**request)
+        except RateLimitError as e:
+            wait = float(e.response.headers.get("retry-after", "inf"))
+            if wait > MAX_RATE_LIMIT_WAIT:
+                return None
+            time.sleep(wait)
+            response = create(**request)
+    except (GroqError, httpx.HTTPError, ValueError):
         return None
     if not response.choices or response.choices[0].finish_reason != "stop":
         return None
     return response.choices[0].message.content
+
+
+def say_plainly(text):
+    """Print a line that didn't come from the model, if there is one."""
+    if text:
+        print(f"Jarvis: {text}\n")
+    return text
 
 
 def main():
@@ -159,12 +187,17 @@ def main():
     model = os.getenv("GROQ_MODEL", "").strip() or DEFAULT_MODEL
 
     client = Groq(api_key=api_key)
-    history = []
+
+    def ask(prompt, temperature=1.0):
+        return ask_once(client, model, prompt, temperature)
+
     voice = Voice()
-    welcome = f"{salutation(datetime.now().hour)} What can I do for you?"
+    brief = MorningBrief(ask)
+    welcome = brief.greet(datetime.now())
+    history = [{"role": "assistant", "content": welcome}]
     print(f"Jarvis: {welcome}")
     print(
-        "(/morning gives your briefing, /reset clears the conversation, "
+        "(/morning starts your brief, /reset clears the conversation, "
         "/exit quits, Enter stops speech)"
     )
     print(
@@ -195,30 +228,38 @@ def main():
             return
         if command == "/reset":
             history.clear()
-            print("Jarvis: Conversation cleared.\n")
-            voice.say("Conversation cleared.")
+            done = Line(
+                "Confirm that you have forgotten this conversation, as asked.",
+                "Conversation cleared.",
+                remember=True,
+            )
+            text = compose(ask, "The user cleared the chat.", {"reset": done})["reset"]
+            print(f"Jarvis: {text}\n")
+            voice.say(text)
             continue
-        if command == "/morning":
-            now = datetime.now()
-            try:
-                text = briefing(
-                    salutation(now.hour),
-                    now,
-                    lambda prompt: ask_once(client, model, prompt),
-                )
-            except KeyboardInterrupt:
-                print("[Briefing cancelled]\n")
-                continue
+
+        last_reply = history[-1]["content"] if history else ""
+        try:
+            if command == "/morning":
+                user_input = "Give me my brief."
+                text = brief.command(datetime.now())
+            else:
+                text = brief.respond(user_input, last_reply)
+        except KeyboardInterrupt:
+            print("[Brief cancelled]\n")
+            continue
+        if text:
             print(f"Jarvis: {text}\n")
             voice.say(text)
             # Remembered, so follow-up questions about it make sense.
-            history.append({"role": "user", "content": "Give me my briefing."})
+            history.append({"role": "user", "content": user_input})
             history.append({"role": "assistant", "content": text})
             continue
 
         history.append({"role": "user", "content": user_input})
         try:
-            reply = stream_reply(client, model, history)
+            reply = stream_reply(client, model, history, brief.note)
+            brief.replied(reply)
         except AuthenticationError:
             sys.exit("Groq rejected the API key. Check GROQ_API_KEY in .env.")
         except KeyboardInterrupt:
@@ -226,10 +267,10 @@ def main():
             reply = ""
         except (APIConnectionError, httpx.HTTPError):
             print("[Could not reach Groq. Check your connection and try again.]\n")
-            reply = ""
+            reply = say_plainly(brief.offer_plainly())
         except APIError as e:
             print(f"[Groq error: {e.message}]\n")
-            reply = ""
+            reply = say_plainly(brief.offer_plainly())
 
         if reply:
             history.append({"role": "assistant", "content": reply})

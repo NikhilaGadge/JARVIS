@@ -1,15 +1,13 @@
 """Read-only summary of the Job Search Tracker Google Sheet."""
 
 import json
-import os
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from errors import ToolError
+from sheets import fetch_rows
 
-SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
-VALUES_URL = "https://sheets.googleapis.com/v4/spreadsheets/{}/values/Jobs!A:R"
 COLUMNS = (
     "Date found", "Title", "Company", "Fit (1-10)", "Open status", "Link",
     "CV + letter made", "Applied on", "Status", "Status date", "Notes",
@@ -26,36 +24,6 @@ NOT_A_REPLY = re.compile(r"Eingangsbestätigung|Absage|reject", re.IGNORECASE)
 
 # What the sheet looked like at earlier checks, used to spot what is new.
 STATE_FILE = Path(__file__).with_name(".job_state.json")
-
-
-def fetch_rows():
-    key_file = os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE", "").strip()
-    sheet_id = os.getenv("JOB_SHEET_ID", "").strip()
-    if not (key_file and sheet_id):
-        raise ToolError("Google access for the job tracker isn't set up yet.")
-    if not Path(key_file).is_file():
-        raise ToolError("The Google key file for the job tracker is missing.")
-
-    from google.auth.transport.requests import AuthorizedSession
-    from google.oauth2.service_account import Credentials
-
-    try:
-        credentials = Credentials.from_service_account_file(key_file, scopes=[SCOPE])
-        response = AuthorizedSession(credentials).get(
-            VALUES_URL.format(sheet_id), timeout=15
-        )
-    except ValueError:
-        raise ToolError("The Google key file for the job tracker isn't valid.") from None
-    except Exception:
-        raise ToolError("Google Sheets could not be reached.") from None
-    if response.status_code in (403, 404):
-        raise ToolError(
-            "Google refused access to the job tracker. Check that it is shared "
-            "with the service account and that the Sheets API is on."
-        )
-    if response.status_code != 200:
-        raise ToolError(f"Google Sheets returned error {response.status_code}.")
-    return response.json().get("values", [])
 
 
 def parse_jobs(rows):
@@ -200,7 +168,7 @@ def summarise(jobs, today, baseline):
 
 
 def get_job_search_summary():
-    jobs = parse_jobs(fetch_rows())
+    jobs = parse_jobs(fetch_rows("Jobs", "A:R"))
     today = datetime.now().date()
     baseline = load_baseline(today)
     summary = summarise(jobs, today, baseline)
