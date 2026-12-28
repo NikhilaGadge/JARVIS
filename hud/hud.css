@@ -1,0 +1,132 @@
+:root {
+  --blue: #5fd4ff;
+  --bright: #d8f5ff;
+  --dim: #5a94ad;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+  padding: 28px 36px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 55%, #04202e, #000 60%);
+  color: var(--blue);
+  font: 13px Bahnschrift, "Segoe UI", sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: default;
+  user-select: none;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  gap: 40px;
+  line-height: 1.6;
+}
+
+#weather {
+  text-align: right;
+}
+
+.big {
+  color: var(--bright);
+  font-size: 40px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-shadow: 0 0 16px var(--blue);
+}
+
+.dim {
+  color: var(--dim);
+}
+
+main {
+  display: grid;
+  min-height: 0;
+  place-items: center;
+}
+
+#ring {
+  width: min(62vh, 60vw);
+  overflow: visible;
+  filter: drop-shadow(0 0 8px #1fa8e0);
+}
+
+#ring circle {
+  fill: none;
+  stroke: var(--blue);
+}
+
+#ring text {
+  fill: var(--bright);
+  font-size: 20px;
+  letter-spacing: 0.3em;
+  text-anchor: middle;
+  /* Balances the space added after the last letter. */
+  transform: translateX(0.15em);
+}
+
+.spin {
+  animation: spin 90s linear infinite;
+}
+
+.reverse {
+  animation-direction: reverse;
+  animation-duration: 60s;
+}
+
+.fast {
+  animation-duration: 14s;
+}
+
+#ring .ticks {
+  stroke-dasharray: 0.5 2.5;
+  stroke-opacity: 0.5;
+  stroke-width: 9;
+}
+
+#ring .arcs {
+  stroke-dasharray: 80 10 20 10;
+  stroke-opacity: 0.7;
+  stroke-width: 1.5;
+}
+
+#ring .dashes {
+  stroke-dasharray: 4 2;
+  stroke-opacity: 0.35;
+  stroke-width: 3;
+}
+
+#ring .sweep {
+  stroke-dasharray: 70 290;
+  stroke-width: 3;
+}
+
+#ring .core {
+  fill: #021019;
+  stroke-width: 3;
+}
+
+#ring .inner {
+  stroke-opacity: 0.3;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

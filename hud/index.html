@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Jarvis</title>
+  <link rel="stylesheet" href="hud.css">
+</head>
+<body>
+  <header>
+    <div>
+      <time id="clock" class="big"></time>
+      <p id="date"></p>
+    </div>
+    <div id="weather">
+      <p id="temperature" class="big">--</p>
+      <p id="conditions">Checking the weather</p>
+      <p id="forecast" class="dim"></p>
+    </div>
+  </header>
+
+  <main>
+    <svg id="ring" viewBox="-200 -200 400 400" role="img" aria-label="Jarvis">
+      <!-- pathLength makes each dash pattern repeat exactly around its circle. -->
+      <circle class="spin ticks" r="188" pathLength="360" />
+      <circle class="spin reverse arcs" r="172" pathLength="360" />
+      <circle class="spin dashes" r="152" pathLength="360" />
+      <circle class="spin reverse fast sweep" r="134" pathLength="360" />
+      <circle class="core" r="112" />
+      <circle class="inner" r="100" />
+      <text y="7">JARVIS</text>
+    </svg>
+  </main>
+
+  <script src="hud.js"></script>
+</body>
+</html>

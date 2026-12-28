@@ -280,4 +280,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--hud" in sys.argv[1:]:
+        import dashboard  # only needed for the window
+
+        dashboard.run()
+    else:
+        main()
