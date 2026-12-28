@@ -1,6 +1,6 @@
 # Jarvis
 
-<img width="1908" height="999" alt="Screenshot 2026-12-28 111656" src="https://github.com/user-attachments/assets/9c886997-3f56-41e1-8bdd-6ba4f273db8d" />
+<img width="1908" height="1008" alt="Jarvis" src="https://github.com/user-attachments/assets/7a0c063f-328d-4eac-82fd-53f6e0cbf210" />
 
 A sarcastic voice assistant for your Windows desktop. Type or talk to Jarvis, and he answers out loud. He can check the weather, the markets, your Apple Calendar and your job applications, and he talks you through a morning brief.
 
