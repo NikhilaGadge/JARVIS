@@ -1,8 +1,18 @@
 @echo off
-rem Starts Jarvis. The Python environment is kept on the local disk because
-rem Google Drive makes it slow to load. Set the same UV_PROJECT_ENVIRONMENT
-rem before running other uv commands here, such as uv add.
+rem Opens the Jarvis window. "jarvis --text" chats in the terminal instead, and
+rem "jarvis --shortcut" puts an icon on the desktop.
+rem The Python environment is kept on the local disk because Google Drive makes
+rem it slow to load. Set the same UV_PROJECT_ENVIRONMENT before running other uv
+rem commands here, such as uv add.
 setlocal
 set "UV_PROJECT_ENVIRONMENT=%USERPROFILE%\.venvs\jarvis"
 set "VIRTUAL_ENV="
+if "%~1"=="" goto window
+if "%~1"=="--hud" goto window
 uv run --quiet --project "%~dp0." python "%~dp0jarvis.py" %*
+exit /b
+
+:window
+uv sync --quiet --inexact --project "%~dp0." || exit /b
+rem uvw hides the console. Python's own pythonw shows one in some versions.
+start "" uvw run --quiet --no-sync --project "%~dp0." python "%~dp0jarvis.py"

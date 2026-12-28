@@ -1,6 +1,8 @@
-"""Tools the model can call: time, weather, calendar and job search."""
+"""Tools the model can call: time, weather, calendar, job search and shares."""
 
 import json
+import logging
+from contextlib import contextmanager
 from datetime import datetime
 
 import httpx
@@ -9,6 +11,7 @@ from apple_calendar import get_todays_events
 from config import DEFAULT_CITY
 from errors import ToolError
 from job_search import get_job_search_summary
+from markets import get_stock_report
 
 DAYS = ("today", "tomorrow", "day_after_tomorrow")
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
@@ -109,6 +112,7 @@ FUNCTIONS = {
     "get_weather": get_weather,
     "get_todays_events": get_todays_events,
     "get_job_search_summary": get_job_search_summary,
+    "get_stock_report": get_stock_report,
 }
 
 TOOLS = [
@@ -170,13 +174,62 @@ TOOLS = [
             "parameters": {"type": "object", "properties": {}},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_stock_report",
+            "description": (
+                "Get the share price of any listed company, or the level of a stock "
+                "market index such as the DAX, and how it has changed over a day, "
+                "30 days and a year. Use it whenever the user asks how a company or a "
+                "market is doing, never your own memory. Give the price and two changes at "
+                "most, unless they want more. If the result is a different company "
+                "from the one they asked about, say so, but don't guess who owns "
+                "whom. Give no advice on buying or selling."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "company": {
+                        "type": "string",
+                        "description": "The company or index, such as 'Siemens'.",
+                    },
+                },
+                "required": ["company"],
+            },
+        },
+    },
 ]
+
+
+# Each is called with a tool's name and whether it is running, as Jarvis starts
+# and finishes using it. They must return quickly.
+watchers = []
+
+
+def tell_watchers(name, running):
+    for watcher in watchers:
+        try:
+            watcher(name, running)
+        except Exception:  # watching must never stop the tool itself
+            logging.exception("A tool watcher failed")
+
+
+@contextmanager
+def using(name):
+    """Let the watchers know that Jarvis is using a tool."""
+    tell_watchers(name, True)
+    try:
+        yield
+    finally:
+        tell_watchers(name, False)
 
 
 def run_tool(name, arguments):
     """Run a tool the model asked for and return its result as JSON."""
     try:
-        result = FUNCTIONS[name](**(json.loads(arguments or "{}") or {}))
+        with using(name):
+            result = FUNCTIONS[name](**(json.loads(arguments or "{}") or {}))
     except ToolError as e:
         result = {"error": str(e)}
     except (KeyError, TypeError, ValueError) as e:

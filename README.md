@@ -1,6 +1,6 @@
 # Jarvis
 
-A sarcastic voice assistant for your Windows terminal. Type or talk to Jarvis, and it answers out loud. It can check the weather, my Apple Calendar and my job applications, and it gives me a morning briefing.
+A sarcastic voice assistant for your Windows desktop. Type or talk to Jarvis, and it answers out loud. It can check the weather, the markets, my Apple Calendar and my job applications, and it talks me through a morning brief.
 
 Jarvis uses a simple agent loop: he picks his own tools, reads the results and decides again.
 
@@ -8,13 +8,17 @@ Jarvis uses a simple agent loop: he picks his own tools, reads the results and d
 
 ## Features
 
+- **Dashboard.** A hologram-style window with your day, to-do list, job search and the markets around a ring that moves with the sound of your voice and Jarvis's.
+- **Knowledge graph.** Your open jobs, tasks, events and Jarvis's tools drift behind the dashboard as dots. Point at one for its name, click it for details, and watch a tool light up when Jarvis uses it. The button in the bottom right corner turns it off.
 - **Chat** with a dry, British personality. Replies appear as they are written.
 - **Spoken replies** in a natural voice, with a built-in Windows voice as backup.
 - **Push-to-talk.** Hold Space, speak in English, let go.
 - **Weather** for any city, for today and the next two days.
 - **Calendar.** Reads today's Apple Calendar events.
 - **Job search.** Summarises a Google Sheets tracker: new jobs, rejections, replies, and the open jobs that fit you best.
-- **Morning briefing** that puts all of this together, plus a quote.
+- **Markets.** Shows the S&P 500, DAX and Nifty 50, and looks up any listed company you ask about.
+- **To-do list.** Counts the open tasks in the same sheet and names the first three.
+- **Morning brief** that puts all of this together as a short conversation, worded afresh each time.
 
 Jarvis only reads your calendar and tracker. It never changes them.
 
@@ -23,22 +27,26 @@ Jarvis only reads your calendar and tracker. It never changes them.
 All names and data here are made up.
 
 ```text
-Jarvis: Good morning, Sam. What can I do for you?
+Jarvis: Good morning, Sam. Wednesday has arrived, and so, against all odds,
+have you.
 
-You: Do I need an umbrella today?
-Jarvis: There's a 70 percent chance of rain, so yes. Though I do admire
-your optimism in asking.
+You: Morning, Jarvis.
+Jarvis: And to you, Sam. Your brief is served, though I make no promises about
+the flavour. Will you take it now?
 
-You: /morning
-Jarvis: Good morning, Sam. It's Wednesday, 15 May 2030. In London it's
-8 degrees right now, with light rain. Today's forecast is light rain, with a
-high of 12, a low of 6 and a 70 percent chance of rain. Do take an umbrella,
-unless you intend to ignore me and arrive as a cautionary tale. You have 2
-events today: Dentist, from 10:00 to 10:30; Coffee with Alex, from 15:00 to
-16:00. On the job hunt, 4 new jobs found since yesterday, and you've applied
-to 12 in total. 1 new reply: Globex. Waiting for you: 3 open jobs with a fit
-of 7 or higher. Fit 9: Acme; fit 8: Initech; fit 7.5: Hooli. Here's a thought
-from Louis Pasteur: “Chance favours only the prepared mind.”
+You: Yes, go on.
+Jarvis: Consider it done. In London it is 8 degrees with light rain, a high of
+12, a low of 6 and a 70 percent chance of more. Do take an umbrella, unless you
+intend to ignore me as usual. You have Dentist from 10:00 to 10:30, then Coffee
+with Alex from 15:00 to 16:00. There are 4 open tasks: ring the plumber, finish
+the pottery essay and buy Alex a present. The job update: now, or later?
+
+You: Now.
+Jarvis: I'll see to it. There are 4 new jobs since yesterday, and you have
+applied to 12 in total. Globex has replied. You have been busy; I barely had to
+nag. Still open are 3 jobs with a fit of 7 or higher: Acme at 9, Initech at 8
+and Hooli at 7.5. As Louis Pasteur put it: “Chance favours only the prepared
+mind.” I shall be with the silver, should you need me.
 ```
 
 ## Setup
@@ -69,7 +77,25 @@ You need Windows, [uv](https://docs.astral.sh/uv/getting-started/installation/) 
    .\jarvis.cmd
    ```
 
-Commands: `/morning` gives the briefing, `/reset` clears the conversation and `/exit` quits. Press Enter to stop Jarvis talking.
+4. To open Jarvis from an icon on your desktop, run this once:
+
+   ```powershell
+   .\jarvis.cmd --shortcut
+   ```
+
+   Run it again if you move the folder.
+
+| Command | What it does |
+| --- | --- |
+| `jarvis.cmd` | Opens the window |
+| `jarvis.cmd --text` | Chats in the terminal instead |
+| `jarvis.cmd --shortcut` | Puts an icon on the desktop |
+
+In the window, hold Space or the Talk button to speak, or type a message. Interrupt stops Jarvis mid-sentence. If Jarvis can't start, the reason is in `.dashboard.log`.
+
+The brief starts by itself the first time you open Jarvis each day. Say "later" to the brief or the job update and you can ask for it at any time.
+
+In the chat, `/morning` starts the brief again, or skips straight to it once Jarvis has greeted you, `/reset` clears the conversation and `/exit` quits. In the terminal, press Enter to stop Jarvis talking.
 
 ### Job tracker (optional)
 
@@ -81,41 +107,56 @@ Commands: `/morning` gives the briefing, `/reset` clears the conversation and `/
 
 Write dates as `2030-05-15`. Jarvis treats `Not yet`, `Applied`, `Rejected`, `Closed` and `Posting closed` as routine statuses. Any other status, such as `Interview`, counts as a reply.
 
+For the to-do list, add a tab named `To-Do` with the headings `Task` and `Done` in the first row. Checkboxes work well for `Done`. Jarvis skips tasks that are ticked, reads the first three in the order of the sheet, and leaves out links, email addresses and phone numbers. It ignores any other column, such as `ID`.
+
 ## Where your data goes
 
 Jarvis has no server of its own, but it relies on online services:
 
 | Service | What it receives |
 | --- | --- |
-| **Groq** (chat and speech recognition) | Your messages, your push-to-talk recordings, and your name, nickname and city. When you ask about them, also today's event titles and times, and a job summary with company names, statuses, fit scores and totals. After `/morning`, the briefing is part of the conversation, so it is sent with your next messages. |
-| **Microsoft** (online voice) | The text of everything Jarvis says aloud. That includes your nickname, and any events and companies it mentions. |
+| **Groq** (chat and speech recognition) | Your messages, your push-to-talk recordings, and your name, nickname and city. When you ask about them, also today's event titles and times, and a job summary with company names, statuses, fit scores and totals. The brief sends the same details plus your first three open tasks, without links, email addresses or phone numbers. It then stays part of the conversation, so it is sent with your next messages. |
+| **Microsoft** (online voice) | The text of everything Jarvis says aloud. That includes your nickname, and any events, tasks and companies it mentions. |
 | **Open-Meteo** (weather) | The city you ask about. |
+| **Yahoo Finance** (markets and share prices) | The companies and indices you ask about, and the three on the dashboard. |
 | **Apple and Google** | Your login details, to read your own calendar and sheet. |
 
 Groq doesn't receive the sheet's notes or links, or your passwords and Google key.
 
 If you don't want calendar or job details sent to Groq and Microsoft, leave those settings blank. There is no setting yet to turn off the online voice. The Windows voice only takes over when the online one fails.
 
-On your computer, `.env` holds your passwords, `.job_state.json` remembers your job tracker between checks and `.advice_log.json` remembers recent jokes. They are plain text, and Git ignores all three.
+On your computer, `.env` holds your passwords, `.job_state.json` remembers your job tracker between checks and `.brief_log.json` remembers the day of your last brief and some recent lines, but no events, tasks or jobs. `.hud_settings.json` remembers whether the graph is on, and `.dashboard.log` holds any problems since the window was last opened. They are plain text, and Git ignores them all.
 
 ## How it works
 
-1. `jarvis.py` sends your message to a model on Groq, along with a list of tools it may use.
+1. `chat.py` sends your message to a model on Groq, along with a list of tools it may use.
 2. If the model needs facts, it asks for a tool. Jarvis runs it on your computer and sends back the result.
 3. The reply is printed as it arrives, then spoken in the background.
 
-The briefing works differently. Ordinary code writes it, so the facts don't depend on the model, which only words the weather advice. If a service is down, the briefing says so and carries on.
+The brief works differently. Ordinary code gathers the facts and decides the order, and the model only puts them into words. Each line is then checked: it must include the key facts, such as temperatures, event times and company names, and no figures that weren't in them. A line that fails twice, or can't be fetched, is replaced by a plain one. The checks can't catch every wrong turn of phrase. Quotes come from a fixed list, so they are always genuine. If a service is down, the brief says so and carries on.
+
+Groq's free plan limits requests per minute and per day. A brief takes about five.
 
 | File | Purpose |
 | --- | --- |
-| `jarvis.py` | Chat loop and personality |
+| `jarvis.py` | Starts the window, or the terminal chat |
+| `chat.py` | Conversation and personality |
+| `dashboard.py`, `hud/` | Dashboard window and its page |
+| `conversation.py` | Talking to Jarvis from the window |
+| `desktop.py` | Title bar, icon and desktop shortcut |
 | `config.py` | Your name, nickname and city, from `.env` |
 | `tools.py` | Tools the model can use, and the weather |
-| `morning.py` | Morning briefing |
+| `morning.py` | Morning brief |
 | `apple_calendar.py` | Today's events, from iCloud |
 | `job_search.py` | Job tracker summary |
+| `todo.py` | Open tasks from the to-do list |
+| `sheets.py` | Reads the Google Sheet |
 | `talk.py` | Typing, recording and speech recognition |
 | `voice.py` | Spoken replies |
+| `markets.py` | Stock market indices and share prices |
+| `levels.py` | Sound levels and frequencies for the ring |
+
+The graph is drawn by [force-graph](https://github.com/vasturiano/force-graph) (MIT), which is included in `hud/lib`.
 
 Speech uses [edge-tts](https://github.com/rany2/edge-tts), an unofficial way to reach Microsoft Edge's online voices, so it could stop working one day.
 
@@ -125,7 +166,7 @@ Speech uses [edge-tts](https://github.com/rany2/edge-tts), an unofficial way to 
 uv run python -m unittest
 ```
 
-The tests cover the briefing and the job summary. They use invented data and need no accounts or internet connection.
+The tests cover the brief, the conversation, the dashboard, the markets, the to-do list and the job summary. They use invented data and need no accounts or internet connection.
 
 ## What's next
 

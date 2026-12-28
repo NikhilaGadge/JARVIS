@@ -1,15 +1,13 @@
 """Read-only summary of the Job Search Tracker Google Sheet."""
 
 import json
-import os
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from errors import ToolError
+from sheets import fetch_rows
 
-SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
-VALUES_URL = "https://sheets.googleapis.com/v4/spreadsheets/{}/values/Jobs!A:R"
 COLUMNS = (
     "Date found", "Title", "Company", "Fit (1-10)", "Open status", "Link",
     "CV + letter made", "Applied on", "Status", "Status date", "Notes",
@@ -22,40 +20,11 @@ MAX_NAMED = 3  # open jobs named, best first; the rest are only counted
 COMPANY_NOTE = re.compile(r"\s*[(\[\n]|\s+[–—-]\s")
 # Email updates are logged in Notes as "[auto 10.12.] what happened".
 AUTO_NOTE = re.compile(r"\[auto (\d{1,2})\.(\d{1,2})\.\]")
+DEADLINE = re.compile(r"\bdeadline:?\s+(\d{1,2})\.(\d{1,2})\.(\d{4})", re.IGNORECASE)
 NOT_A_REPLY = re.compile(r"Eingangsbestätigung|Absage|reject", re.IGNORECASE)
 
 # What the sheet looked like at earlier checks, used to spot what is new.
 STATE_FILE = Path(__file__).with_name(".job_state.json")
-
-
-def fetch_rows():
-    key_file = os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE", "").strip()
-    sheet_id = os.getenv("JOB_SHEET_ID", "").strip()
-    if not (key_file and sheet_id):
-        raise ToolError("Google access for the job tracker isn't set up yet.")
-    if not Path(key_file).is_file():
-        raise ToolError("The Google key file for the job tracker is missing.")
-
-    from google.auth.transport.requests import AuthorizedSession
-    from google.oauth2.service_account import Credentials
-
-    try:
-        credentials = Credentials.from_service_account_file(key_file, scopes=[SCOPE])
-        response = AuthorizedSession(credentials).get(
-            VALUES_URL.format(sheet_id), timeout=15
-        )
-    except ValueError:
-        raise ToolError("The Google key file for the job tracker isn't valid.") from None
-    except Exception:
-        raise ToolError("Google Sheets could not be reached.") from None
-    if response.status_code in (403, 404):
-        raise ToolError(
-            "Google refused access to the job tracker. Check that it is shared "
-            "with the service account and that the Sheets API is on."
-        )
-    if response.status_code != 200:
-        raise ToolError(f"Google Sheets returned error {response.status_code}.")
-    return response.json().get("values", [])
 
 
 def parse_jobs(rows):
@@ -110,6 +79,46 @@ def auto_notes(job, today):
             when = date.min
         notes.append((when, text))
     return notes
+
+
+def is_undecided(job):
+    """Tell whether a job is open and hasn't been applied for."""
+    return job["Status"].casefold() in ("", "not yet") and not job[
+        "Open status"
+    ].upper().startswith("CLOSED")
+
+
+def deadline_passed(job, today):
+    """Tell whether the last deadline written in the job's text is over."""
+    deadlines = []
+    for day, month, year in DEADLINE.findall(f"{job['Open status']}\n{job['Notes']}"):
+        try:
+            deadlines.append(date(int(year), int(month), int(day)))
+        except ValueError:
+            pass  # a typing mistake in the sheet
+    return bool(deadlines) and max(deadlines) < today
+
+
+def by_fit(job):
+    """Sort key: the best fit first, and the newest first among equals."""
+    return fit_score(job), job["Date found"]
+
+
+def list_open_jobs(jobs, today):
+    """Return the jobs still open to the user, best first."""
+    still_open = [
+        job for job in jobs if is_undecided(job) and not deadline_passed(job, today)
+    ]
+    return [
+        {
+            "id": job_key(job),
+            "title": job["Title"],
+            "company": company_name(job),
+            "fit": fit_score(job),
+            "found": job["Date found"],
+        }
+        for job in sorted(still_open, key=by_fit, reverse=True)
+    ]
 
 
 def load_baseline(today):
@@ -167,9 +176,7 @@ def summarise(jobs, today, baseline):
 
         if status not in ROUTINE_STATUSES:
             responses.append(f"{company} ({job['Status']})")
-        elif status in ("", "not yet") and not job["Open status"].upper().startswith(
-            "CLOSED"
-        ):
+        elif is_undecided(job):
             if job["CV + letter made"].casefold().startswith("yes"):
                 ready.append(company)
             else:
@@ -178,8 +185,7 @@ def summarise(jobs, today, baseline):
             if verified and fit_score(job) >= GOOD_FIT:
                 good_fits.append(job)
 
-    # Best fit first, and the newest first among equals.
-    good_fits.sort(key=lambda job: (fit_score(job), job["Date found"]), reverse=True)
+    good_fits.sort(key=by_fit, reverse=True)
     return {
         "since": since.isoformat(),
         "new_jobs_found": new_jobs,
@@ -200,7 +206,15 @@ def summarise(jobs, today, baseline):
 
 
 def get_job_search_summary():
-    jobs = parse_jobs(fetch_rows())
+    """Return the news and totals, without the list of open jobs."""
+    summary = get_job_search()
+    del summary["open_jobs"]
+    return summary
+
+
+def get_job_search():
+    """Return the summary along with every job still open."""
+    jobs = parse_jobs(fetch_rows("Jobs", "A:R"))
     today = datetime.now().date()
     baseline = load_baseline(today)
     summary = summarise(jobs, today, baseline)
@@ -209,4 +223,4 @@ def get_job_search_summary():
         for job in jobs
     }
     save_state(baseline, today, snapshot)
-    return summary
+    return {**summary, "open_jobs": list_open_jobs(jobs, today)}

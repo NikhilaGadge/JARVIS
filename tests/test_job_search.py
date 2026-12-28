@@ -137,6 +137,30 @@ class SummariseTest(unittest.TestCase):
         )
 
 
+class OpenJobsTest(unittest.TestCase):
+    def test_lists_only_jobs_that_can_still_be_applied_for(self):
+        jobs = [
+            make_job("Acme"),
+            make_job("Applied Inc", Status="Applied"),
+            make_job("Closed Inc", Status="Closed"),
+            make_job("Gone Inc", **{"Open status": "CLOSED - page removed"}),
+            make_job("Late Inc", Notes="Deadline 14.05.2030, sadly"),
+            make_job("Last Day Inc", **{"Open status": "open, deadline: 15.05.2030"}),
+            make_job("Vague Inc", Notes="no deadline shown, checked 01.05.2030"),
+            make_job("Typo Inc", Notes="deadline 31.02.2030"),
+            make_job("Extended Inc", Notes="Deadline 01.05.2030, now deadline 01.06.2030"),
+        ]
+        names = [job["company"] for job in job_search.list_open_jobs(jobs, TODAY)]
+        self.assertEqual(
+            names, ["Acme", "Last Day Inc", "Vague Inc", "Typo Inc", "Extended Inc"]
+        )
+
+    def test_puts_the_best_fit_first(self):
+        jobs = [make_job("Acme"), make_job("Globex", **{"Fit (1-10)": "8,5"})]
+        best = job_search.list_open_jobs(jobs, TODAY)[0]
+        self.assertEqual((best["company"], best["fit"]), ("Globex", 8.5))
+
+
 class StateTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -150,6 +174,12 @@ class StateTest(unittest.TestCase):
         earlier = (YESTERDAY, {"a": ["applied", 0]})
         job_search.save_state(earlier, TODAY, {"a": ["rejected", 0]})
         self.assertEqual(job_search.load_baseline(TODAY), earlier)
+
+    def test_only_the_dashboard_gets_the_list_of_open_jobs(self):
+        # The model would pay for it in tokens with every question.
+        with patch.object(job_search, "fetch_rows", return_value=make_rows(make_job("Acme"))):
+            self.assertEqual(len(job_search.get_job_search()["open_jobs"]), 1)
+            self.assertNotIn("open_jobs", job_search.get_job_search_summary())
 
     def test_missing_or_damaged_state_is_ignored(self):
         self.assertIsNone(job_search.load_baseline(TODAY))
