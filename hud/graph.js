@@ -2,30 +2,38 @@
 
    It shows what the panels have already loaded. The force-graph library runs the
    physics and draws, but only when asked to here, which keeps it to 30 frames a
-   second. Like the ring, it stops by itself while the window is hidden. */
+   second. Like the ring, it stops by itself while the window is hidden. The
+   mouse only reaches dots that nothing else on the page covers. */
 
 function createGraph() {
   const MOST_DOTS = 100;
   const MOST_TASKS = 30;
   const MOST_EVENTS = 10;
   const FRAME = 1000 / 30; // milliseconds
+  const REACH = 12; // pixels from a dot that still count as pointing at it
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // Where each hub likes to be, as an angle around the ring. 0 is to the right.
   const HUBS = {
     jobs: { name: "Jobs", angle: -0.35 },
     events: { name: "Calendar", angle: -1.75 },
-    tasks: { name: "To-Dos", angle: -2.75 },
-    tools: { name: "Tools", angle: 2.6 },
+    tasks: { name: "To-Dos", angle: -2.65 },
+    tools: { name: "Tools", angle: 2.75 },
   };
 
   const element = document.getElementById("graph");
+  const label = document.getElementById("dot-label");
+  const details = document.getElementById("dot-details");
   const loaded = {}; // the latest data from each source that has worked
   const dots = new Map(); // by id, so a dot keeps its place when data changes
-  const space = { ring: 0, left: 0, right: 0, top: 0, bottom: 0, edge: 0 };
+  const space = { ring: 0, left: 0, right: 0, top: 0, bottom: 0, edge: 0, chat: 0 };
   let shown = ""; // the ids in the graph now
   let time = 0; // seconds of drifting
   let last = 0;
+  let running = 0; // the next animation frame, or 0 while turned off
+  let mouse = null; // where it is over the graph, from the centre
+  let hovered = null;
+  let selected = null; // the dot whose details are open
 
   /** Measure the empty space, from the centre of the window. */
   function measure() {
@@ -37,6 +45,7 @@ function createGraph() {
     space.top = -height / 2;
     space.bottom = box("#bar").top - height / 2;
     space.edge = width / 2;
+    space.chat = box("#conversation").top - height / 2;
     view.width(width).height(height);
   }
 
@@ -63,6 +72,9 @@ function createGraph() {
       if (inside > 0) {
         dot.vx += (dot.x / distance) * inside * 0.2;
         dot.vy += (dot.y / distance) * inside * 0.2;
+      }
+      if (dot.x > space.left && dot.x < space.right) { // above the chat
+        dot.vy -= 0.03 * Math.max(0, dot.y - space.chat + 12);
       }
       // Dots may wander behind the panels, but are drawn back out.
       dot.vx += 0.03 * (Math.max(0, space.left + 10 - dot.x) - Math.max(0, dot.x - space.right + 10));
@@ -145,10 +157,114 @@ function createGraph() {
       shown = ids;
       view.graphData({ nodes: placed, links });
     }
+    if (selected && !dots.has(selected.id)) {
+      closeDetails();
+    }
+  }
+
+  /** Return the dot nearest to the mouse, if it is close enough. */
+  function dotUnderMouse() {
+    let nearest = null;
+    let best = REACH;
+    for (const dot of mouse ? dots.values() : []) {
+      const distance = Math.hypot(dot.x - mouse.x, dot.y - mouse.y) - dot.size;
+      if (distance < best) {
+        [nearest, best] = [dot, distance];
+      }
+    }
+    return nearest;
+  }
+
+  /** Dots drift, so this is checked every frame, not only when the mouse moves. */
+  function point() {
+    hovered = dotUnderMouse();
+    element.classList.toggle("pointing", Boolean(hovered));
+    label.hidden = !hovered || hovered === selected;
+    if (!label.hidden) {
+      label.textContent = hovered.name;
+      moveBeside(label, hovered);
+    }
+  }
+
+  /** Put an element next to a dot, on whichever side keeps it in the window. */
+  function moveBeside(item, dot) {
+    const [x, y] = [dot.x + window.innerWidth / 2, dot.y + window.innerHeight / 2];
+    const { offsetWidth: width, offsetHeight: height } = item;
+    const left = x + 14 + width > window.innerWidth - 8 ? x - 14 - width : x + 14;
+    const top = Math.min(Math.max(y - height / 2, 8), window.innerHeight - height - 8);
+    item.style.transform = `translate(${Math.max(left, 8)}px, ${top}px)`;
+  }
+
+  /** Return what kind of dot it is, and the facts to list under its name. */
+  function describe(dot) {
+    const jobs = [...dots.values()].filter(({ kind }) => kind === "job");
+    const titlesAt = (company) =>
+      jobs.filter(({ job }) => job.company === company).map(({ name }) => name);
+    const shownOf = (kind, total) =>
+      `Showing ${[...dots.values()].filter((other) => other.kind === kind).length} of ${total}`;
+    switch (dot.kind) {
+      case "job":
+        return ["Job", [
+          dot.job.company,
+          dot.job.fit ? `Fit ${dot.job.fit} out of 10` : "Not scored yet",
+          dot.job.found && `Found ${dot.job.found}`,
+        ]];
+      case "company":
+        return ["Company", titlesAt(dot.name)];
+      case "event":
+        return ["Today", [eventTime(dot.event)]]; // from hud.js
+      case "task":
+        return ["To-do", []];
+      case "tool": // the rest of the description is guidance for the model
+        return ["Tool", [dot.description.split(/(?<=\.)\s/)[0]]];
+      default:
+        return ["Group", {
+          jobs: () => [`${shownOf("job", loaded.jobs.open_jobs.length)} open jobs, best fit first`],
+          tasks: () => [`${shownOf("task", loaded.tasks.top.length)} open tasks`],
+          events: () => [`${shownOf("event", loaded.events.events.length)} events today`],
+          tools: () => [`${loaded.tools.length} tools Jarvis can use`],
+        }[dot.hub]()];
+    }
+  }
+
+  function openDetails(dot) {
+    selected = dot;
+    const [kind, facts] = describe(dot);
+    document.getElementById("dot-kind").textContent = kind;
+    document.getElementById("dot-name").textContent = dot.name;
+    document.getElementById("dot-facts").replaceChildren(
+      ...facts.filter(Boolean).map((fact) => {
+        const line = document.createElement("p");
+        line.textContent = fact;
+        return line;
+      }),
+    );
+    details.hidden = false;
+    details.scrollTop = 0;
+    moveBeside(details, dot);
+  }
+
+  function closeDetails() {
+    selected = null;
+    details.hidden = true;
+  }
+
+  function show(on) {
+    element.hidden = !on;
+    if (on && !running) {
+      measure();
+      running = requestAnimationFrame(frame);
+    } else if (!on) {
+      cancelAnimationFrame(running);
+      running = 0;
+      mouse = null;
+      point();
+      closeDetails();
+    }
   }
 
   function frame(now) {
-    requestAnimationFrame(frame);
+    running = requestAnimationFrame(frame);
     if (now - last < FRAME - 4) {
       return;
     }
@@ -156,6 +272,7 @@ function createGraph() {
     last = now;
     view.resumeAnimation(); // draws one frame straight away
     view.pauseAnimation();
+    point();
   }
 
   const view = new ForceGraph(element)
@@ -166,7 +283,12 @@ function createGraph() {
     .maxZoom(1)
     .nodeRelSize(1)
     .nodeVal((dot) => dot.size ** 2)
-    .nodeColor((dot) => (dot.kind === "hub" ? "#5fd4ff80" : "#5fd4ff4d"))
+    .nodeColor((dot) => {
+      if (dot === hovered || dot === selected) {
+        return "#d8f5ff";
+      }
+      return dot.kind === "hub" ? "#5fd4ff80" : "#5fd4ff4d";
+    })
     .linkColor(() => "#5fd4ff24")
     .linkWidth(0.6)
     .cooldownTime(Infinity) // never settles completely
@@ -187,10 +309,39 @@ function createGraph() {
     .strength(({ target }) => (target.kind === "job" ? 0.2 : 0.02));
 
   measure();
-  window.addEventListener("resize", measure);
-  requestAnimationFrame(frame);
+  window.addEventListener("resize", () => {
+    measure();
+    closeDetails();
+  });
+  const follow = (event) => {
+    mouse = {
+      x: event.clientX - window.innerWidth / 2,
+      y: event.clientY - window.innerHeight / 2,
+    };
+  };
+  element.addEventListener("pointermove", follow);
+  element.addEventListener("pointerleave", () => {
+    mouse = null;
+  });
+  element.addEventListener("click", (event) => {
+    follow(event);
+    const dot = dotUnderMouse();
+    if (dot) {
+      openDetails(dot);
+    } else {
+      closeDetails();
+    }
+  });
+  document.getElementById("dot-close").addEventListener("click", closeDetails);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeDetails();
+    }
+  });
 
   return {
+    /** Turn the graph on or off. While off, it does no work at all. */
+    show,
     /** Show the latest data from a source. The graph must never stop a panel. */
     update(source, data) {
       try {
@@ -208,6 +359,7 @@ const graph = (() => {
     return createGraph();
   } catch (error) {
     console.error("There is no graph:", error);
-    return { update() {} };
+    document.getElementById("graph-toggle").hidden = true;
+    return { show() {}, update() {} };
   }
 })();

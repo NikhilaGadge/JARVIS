@@ -40,6 +40,103 @@ body {
   inset: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+#graph.pointing {
+  cursor: pointer;
+}
+
+#graph-toggle {
+  position: fixed;
+  right: var(--edge);
+  bottom: var(--edge);
+  width: var(--bar);
+  height: var(--bar);
+  padding: 10px;
+  border: 1px solid #1c6480;
+  background: #04141d;
+  opacity: 0.5;
+}
+
+#graph-toggle:hover,
+#graph-toggle[aria-pressed="true"] {
+  opacity: 1;
+}
+
+#graph-toggle svg {
+  display: block;
+  fill: var(--blue);
+  stroke: var(--blue);
+}
+
+#graph-toggle path {
+  fill: none;
+}
+
+/* The name beside a dot while the mouse is on it. */
+#dot-label {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  max-width: 260px;
+  padding: 3px 8px;
+  overflow: hidden;
+  border: 1px solid #1c6480;
+  background: #04141df2;
+  color: var(--bright);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+#dot-details {
+  position: fixed;
+  z-index: 2;
+  width: 260px;
+  max-height: 240px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--blue);
+  background: #04141df7;
+  color: var(--bright);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  scrollbar-color: #1c6480 transparent;
+  scrollbar-width: thin;
+  text-transform: none;
+}
+
+#dot-kind {
+  color: var(--blue);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+#dot-name {
+  margin: 4px 0 6px;
+  font-size: 15px;
+}
+
+#dot-close {
+  float: right;
+  width: 24px;
+  height: 24px;
+  margin: -4px -6px 0 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-size: 18px;
+  line-height: 1;
+}
+
 /* Leaves room around the resting ring for loud waves. */
 #ring {
   position: fixed;
@@ -86,6 +183,15 @@ h1 {
   flex-direction: column;
   gap: 14px;
   width: var(--side);
+}
+
+/* Dots in the gaps between panels can be clicked. */
+.side {
+  pointer-events: none;
+}
+
+.side > * {
+  pointer-events: auto;
 }
 
 /* A thin line from each column to the scale beside the ring. */

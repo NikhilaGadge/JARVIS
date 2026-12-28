@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import dashboard
@@ -37,6 +39,18 @@ class ApiTest(unittest.TestCase):
     def test_lists_the_tools_the_model_can_call(self):
         names = [tool["name"] for tool in dashboard.Api().tools()]
         self.assertEqual(names, list(FUNCTIONS))
+
+    def test_remembers_whether_the_graph_is_on(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, "settings.json")
+            with patch.object(dashboard, "SETTINGS_FILE", file):
+                self.assertTrue(dashboard.Api().graph_wanted())
+                for choice in (False, True):
+                    dashboard.Api().remember_graph(choice)
+                    self.assertIs(dashboard.Api().graph_wanted(), choice)
+                for damaged in ("not json", "[]", "{}"):
+                    file.write_text(damaged, encoding="utf-8")
+                    self.assertTrue(dashboard.Api().graph_wanted())
 
     def test_asks_for_every_task(self):
         with patch.object(dashboard, "get_open_tasks") as get_open_tasks:

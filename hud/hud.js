@@ -278,6 +278,19 @@ document.getElementById("interrupt").addEventListener("click", () => {
   pywebview.api.interrupt();
 });
 
+const graphButton = document.getElementById("graph-toggle");
+
+function showGraph(on) {
+  graphButton.setAttribute("aria-pressed", on);
+  graph.show(on);
+}
+
+graphButton.addEventListener("click", () => {
+  const on = graphButton.getAttribute("aria-pressed") !== "true";
+  showGraph(on);
+  pywebview.api.remember_graph(on);
+});
+
 function start() {
   pywebview.api.start();
   const problemIn = (id) => (problem) => fill(id, make("dim", problem));
@@ -289,6 +302,7 @@ function start() {
   }, true);
   keepUpdated("jobs", 10, renderJobs, problemIn("jobs"), true);
   keepUpdated("markets", 5, renderMarkets, problemIn("markets"));
+  pywebview.api.graph_wanted().then(showGraph);
   pywebview.api.tools().then((tools) => graph.update("tools", tools));
 }
 

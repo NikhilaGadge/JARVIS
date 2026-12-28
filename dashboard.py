@@ -21,6 +21,8 @@ from todo import get_open_tasks
 from tools import TOOLS, get_weather
 
 PAGE = Path(__file__).with_name("hud") / "index.html"
+# Kept here because the window forgets everything the page stores itself.
+SETTINGS_FILE = Path(__file__).with_name(".hud_settings.json")
 
 
 def result_of(function, **options):
@@ -87,6 +89,20 @@ class Api:
             {key: tool["function"][key] for key in ("name", "description")}
             for tool in TOOLS
         ]
+
+    def graph_wanted(self):
+        """Tell whether the graph was left on. It starts on."""
+        try:
+            settings = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            return settings["graph"] is not False
+        except (OSError, ValueError, KeyError, TypeError):
+            return True
+
+    def remember_graph(self, on):
+        try:
+            SETTINGS_FILE.write_text(json.dumps({"graph": bool(on)}), encoding="utf-8")
+        except OSError as e:
+            logging.warning("The graph setting was not saved: %s", e)
 
     def _send_events(self):
         while True:
