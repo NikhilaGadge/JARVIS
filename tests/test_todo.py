@@ -51,7 +51,7 @@ class TodoTest(unittest.TestCase):
 
     def test_clean_keeps_dates_and_small_numbers(self):
         for text in ("Pay by 2030-05-20", "Pay on 20.05.2030", "Buy 12 eggs at 10:30",
-                     "File taxes for 2028-2029"):
+                     "Label the jam from 2028-2029"):
             with self.subTest(text):
                 self.assertEqual(todo.clean(text), text)
 
