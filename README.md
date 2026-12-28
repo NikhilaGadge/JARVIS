@@ -2,6 +2,7 @@
 
 <img width="1908" height="999" alt="Screenshot 2026-12-28 111656" src="https://github.com/user-attachments/assets/9c886997-3f56-41e1-8bdd-6ba4f273db8d" />
 
+
 A sarcastic voice assistant for your Windows desktop. Type or talk to Jarvis, and it answers out loud. It can check the weather, the markets, my Apple Calendar and my job applications, and it talks me through a morning brief.
 
 Jarvis uses a simple agent loop: he picks his own tools, reads the results and decides again.
