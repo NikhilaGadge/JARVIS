@@ -16,7 +16,7 @@ Jarvis uses a simple agent loop: he picks his own tools, reads the results and d
 - **Spoken replies** in a natural voice, with a built-in Windows voice as backup.
 - **Push-to-talk.** Hold Space, speak in English, let go.
 - **Weather** for any city, for today and the next two days.
-- **Calendar.** Reads today's Apple Calendar events.
+- **Calendar.** Reads your Apple Calendar for today or any day in the coming year, such as tomorrow, Friday or next week.
 - **Job search.** Summarises a Google Sheets tracker: new jobs, rejections, replies, and the open jobs that fit you best.
 - **Markets.** Shows the S&P 500, DAX and Nifty 50 with a small chart of the day, and looks up any listed company you ask about.
 - **To-do list.** Counts the open tasks in the same sheet and names the first three.
@@ -125,7 +125,7 @@ Jarvis has no server of his own, but he relies on online services:
 
 | Service | What it receives |
 | --- | --- |
-| **Groq** (chat and speech recognition) | Your messages, your push-to-talk recordings, and your name, nickname and city. When you ask about them, also today's event titles and times, and a job summary with company names, statuses, fit scores and totals. The brief sends the same details plus your first three open tasks, without links, email addresses or phone numbers. It then stays part of the conversation, so it is sent with your next messages. |
+| **Groq** (chat and speech recognition) | Your messages, your push-to-talk recordings, and your name, nickname and city. When you ask about them, also event titles and times for the days in question, and a job summary with company names, statuses, fit scores and totals. The brief sends the same details plus your first three open tasks, without links, email addresses or phone numbers. It then stays part of the conversation, so it is sent with your next messages. |
 | **Microsoft** (online voice) | The text of everything Jarvis says aloud. That includes your nickname, and any events, tasks and companies he mentions. |
 | **Open-Meteo** (weather) | The city you ask about. |
 | **Yahoo Finance** (markets and share prices) | The companies and indices you ask about, and the three on the dashboard. |
@@ -163,7 +163,7 @@ Groq's free plan limits requests per minute and per day. A brief takes about fiv
 | `talk.py` | Typing, recording and speech recognition |
 | `levels.py` | Sound levels and frequencies for the ring |
 | **`assistant/sources/`** | |
-| `apple_calendar.py` | Today's events, from iCloud |
+| `apple_calendar.py` | Calendar events, from iCloud |
 | `sheets.py` | Reads the Google Sheet |
 | `job_search.py` | Job tracker summary |
 | `todo.py` | Open tasks from the to-do list |
@@ -188,7 +188,6 @@ The tests cover the brief, the conversation, the dashboard, the markets, the to-
 ## What's next
 
 - A setting to use only the offline Windows voice
-- Calendar events beyond today
 - Push-to-talk in other languages
 
 ## Licence

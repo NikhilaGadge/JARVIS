@@ -67,6 +67,36 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(self.chat.history[0]["content"], "Give me my brief.")
 
 
+class PlansTest(unittest.TestCase):
+    def test_checks_the_calendar_before_answering(self):
+        call = {"id": "1", "name": "get_events", "arguments": '{"day": "tomorrow"}'}
+        requests, shown = [], []
+
+        def model(client, name, messages, allow_tools, on_text):
+            requests.append(list(messages))
+            if len(requests) == 1:
+                return "", [call]
+            on_text("You are free.")
+            return "You are free.", []
+
+        question = [{"role": "user", "content": "Am I free tomorrow?"}]
+        with (
+            patch.object(chat, "stream_message", model),
+            patch.object(chat, "run_tool", return_value="the events") as run_tool,
+        ):
+            reply = chat.stream_reply(None, "model", question, shown.append)
+        run_tool.assert_called_once_with("get_events", '{"day": "tomorrow"}')
+        self.assertEqual(requests[1][-1]["content"], "the events")
+        self.assertEqual((reply, shown), ("You are free.", ["You are free."]))
+
+    def test_the_prompt_puts_checking_before_joking(self):
+        prompt = chat.SYSTEM_PROMPT
+        steps = ("anything about their plans", "check every tool", "give the facts",
+                 "only after them your wry remark")
+        places = [prompt.index(step) for step in steps]
+        self.assertEqual(places, sorted(places))
+
+
 class ConversationTest(unittest.TestCase):
     def setUp(self):
         self.events = []

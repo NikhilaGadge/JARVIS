@@ -29,6 +29,10 @@ def check(data):
     filled = [data["name"], data["city"], data["events"], data["tasks"], jobs["open_jobs"]]
     for event in data["events"]:
         filled += [event["title"], event.get("all_day") or event["start"]]
+    filled.append(data["later_events"])
+    for event in data["later_events"]:
+        filled += [event["title"], event.get("all_day") or event["start"]]
+        filled.append(int(event["in_days"]) > 0)
     for job in jobs["open_jobs"]:
         filled += [job["title"], job["company"], float(job["fit"])]
         days_ago(job["found_days_ago"])
@@ -65,12 +69,19 @@ def days_ago(days):
     return (date.today() - timedelta(days=days)).isoformat()
 
 
+def events_on(day):
+    """Return the demo events of a date, for read_days in apple_calendar.py."""
+    ahead = (day - date.today()).days
+    if ahead == 0:
+        return [dict(event) for event in load()["events"]]
+    return [
+        {key: value for key, value in event.items() if key != "in_days"}
+        for event in load()["later_events"]
+        if event["in_days"] == ahead
+    ]
+
+
 # Each of these returns what the real function of the same name does.
-
-
-def get_todays_events():
-    events = [dict(event) for event in load()["events"]]
-    return {"date": days_ago(0), "events": events}
 
 
 def get_open_tasks(limit):

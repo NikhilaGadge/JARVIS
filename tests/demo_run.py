@@ -107,8 +107,9 @@ print(json.dumps({
     "panels": panels,
     "tools": {
         name: json.loads(tools.run_tool(name, "{}"))
-        for name in ("get_weather", "get_todays_events", "get_job_search_summary")
+        for name in ("get_weather", "get_events", "get_job_search_summary")
     },
+    "coming_week": json.loads(tools.run_tool("get_events", '{"days": 7}')),
     "said": said,
     "seen_by_model": [chat.SYSTEM_PROMPT, json.dumps(tools.TOOLS), *prompts],
     "places": places,
