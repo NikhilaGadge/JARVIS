@@ -91,10 +91,32 @@ class PlansTest(unittest.TestCase):
 
     def test_the_prompt_puts_checking_before_joking(self):
         prompt = chat.SYSTEM_PROMPT
-        steps = ("anything about their plans", "check every tool", "give the facts",
-                 "only after them your wry remark")
+        steps = ("decide for yourself which tools", "consider every tool",
+                 "whether you need more", "give the facts", "only after them your wry remark")
         places = [prompt.index(step) for step in steps]
         self.assertEqual(places, sorted(places))
+
+
+class SeveralToolsTest(unittest.TestCase):
+    def test_can_use_several_tools_and_then_decide_to_use_more(self):
+        def call(name):
+            return {"id": name, "name": name, "arguments": "{}"}
+
+        rounds = iter([
+            ("", [call("get_events"), call("get_job_search_summary")]),
+            ("", [call("get_weather")]),
+            ("All clear.", []),
+        ])
+        with (
+            patch.object(chat, "stream_message", side_effect=lambda *_, **__: next(rounds)),
+            patch.object(chat, "run_tool", return_value="{}") as run_tool,
+        ):
+            reply = chat.stream_reply(None, "model", [], lambda text: None)
+        self.assertEqual(
+            [used.args[0] for used in run_tool.call_args_list],
+            ["get_events", "get_job_search_summary", "get_weather"],
+        )
+        self.assertEqual(reply, "All clear.")
 
 
 class ConversationTest(unittest.TestCase):

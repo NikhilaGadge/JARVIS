@@ -1,6 +1,8 @@
+import json
 import unittest
 from unittest.mock import patch
 
+from assistant import tools
 from assistant.errors import ToolError
 from assistant.sources import todo
 
@@ -38,6 +40,20 @@ class TodoTest(unittest.TestCase):
         with patch.object(todo, "fetch_rows", return_value=ROWS):
             tasks = todo.get_open_tasks(limit=None)
         self.assertEqual(len(tasks["top"]), 4)
+
+    def test_the_model_gets_the_whole_list_without_contact_details(self):
+        with patch.object(todo, "fetch_rows", return_value=ROWS):
+            result = json.loads(tools.run_tool("get_to_do_list", "{}"))
+        self.assertEqual(
+            result,
+            {
+                "open": 4,
+                "tasks": [
+                    "Polish the trombone", "Ring Pat about cake",
+                    "Read (by 2030-05-20)", "Alphabetise the spoons",
+                ],
+            },
+        )
 
     def test_a_task_that_is_only_a_link(self):
         rows = [["Task", "Done"], ["https://example.com/x", "FALSE"]]

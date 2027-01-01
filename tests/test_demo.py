@@ -70,6 +70,7 @@ class DemoRunTest(unittest.TestCase):
         panels, tools = self.run_["panels"], self.run_["tools"]
         [today] = tools["get_events"]["days_with_events"]
         self.assertEqual(today["events"], panels["events"]["events"])
+        self.assertEqual(tools["get_to_do_list"]["tasks"], panels["tasks"]["top"])
         del panels["jobs"]["open_jobs"]
         self.assertEqual(tools["get_job_search_summary"], panels["jobs"])
 

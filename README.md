@@ -19,7 +19,7 @@ Jarvis uses a simple agent loop: he picks his own tools, reads the results and d
 - **Calendar.** Reads your Apple Calendar for today or any day in the coming year, such as tomorrow, Friday or next week.
 - **Job search.** Summarises a Google Sheets tracker: new jobs, rejections, replies, and the open jobs that fit you best.
 - **Markets.** Shows the S&P 500, DAX and Nifty 50 with a small chart of the day, and looks up any listed company you ask about.
-- **To-do list.** Counts the open tasks in the same sheet and names the first three.
+- **To-do list.** Reads every open task in the same sheet, and suggests what to do first if you ask. The brief names the first three.
 - **Morning brief** that puts all of this together as a short conversation, worded afresh each time.
 
 Jarvis only reads your calendar and tracker. He never changes them.
@@ -117,7 +117,7 @@ From `.env`, it uses only the two Groq settings. It never contacts your calendar
 
 Write dates as `2030-05-15`. Jarvis treats `Not yet`, `Applied`, `Rejected`, `Closed` and `Posting closed` as routine statuses. Any other status, such as `Interview`, counts as a reply.
 
-For the to-do list, add a tab named `To-Do` with the headings `Task` and `Done` in the first row. Checkboxes work well for `Done`. Jarvis skips tasks that are ticked, reads the first three in the order of the sheet, and leaves out links, email addresses and phone numbers. He ignores any other column, such as `ID`.
+For the to-do list, add a tab named `To-Do` with the headings `Task` and `Done` in the first row. Checkboxes work well for `Done`. Jarvis skips tasks that are ticked, names the first three in the brief, can read them all if you ask, and leaves out links, email addresses and phone numbers. He ignores any other column, such as `ID`.
 
 ## Where your data goes
 
@@ -125,7 +125,7 @@ Jarvis has no server of his own, but he relies on online services:
 
 | Service | What it receives |
 | --- | --- |
-| **Groq** (chat and speech recognition) | Your messages, your push-to-talk recordings, and your name, nickname and city. When you ask about them, also event titles and times for the days in question, and a job summary with company names, statuses, fit scores and totals. The brief sends the same details plus your first three open tasks, without links, email addresses or phone numbers. It then stays part of the conversation, so it is sent with your next messages. |
+| **Groq** (chat and speech recognition) | Your messages, your push-to-talk recordings, and your name, nickname and city. When you ask about them, or Jarvis decides they would help him answer, also event titles and times for the days in question, a job summary with company names, statuses, fit scores and totals, and all your open tasks, without links, email addresses or phone numbers. The brief sends today's events, the job summary and your first three open tasks. It then stays part of the conversation, so it is sent with your next messages. |
 | **Microsoft** (online voice) | The text of everything Jarvis says aloud. That includes your nickname, and any events, tasks and companies he mentions. |
 | **Open-Meteo** (weather) | The city you ask about. |
 | **Yahoo Finance** (markets and share prices) | The companies and indices you ask about, and the three on the dashboard. |

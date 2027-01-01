@@ -6,7 +6,7 @@ from assistant import demo
 from assistant.errors import ToolError
 from assistant.sources.sheets import fetch_rows
 
-TOP = 3  # tasks read out; the rest are only counted
+TOP = 3  # tasks named in the brief; the rest are only counted
 NOT_DONE = {"", "false", "no", "n", "0"}
 
 LEAD_IN = r"(?:\b(?:on|at|via|see)\s+)?"  # as in "ring on 01632 ..."
@@ -68,3 +68,9 @@ def get_open_tasks(limit=TOP):
     tasks = parse_tasks(fetch_rows("To-Do", "A:Z"))
     top = [clean(task) or "something saved only as a link" for task in tasks[:limit]]
     return {"open": len(tasks), "top": top}
+
+
+def get_to_do_list():
+    """Return every open task, in the order of the sheet."""
+    tasks = get_open_tasks(limit=None)
+    return {"open": tasks["open"], "tasks": tasks["top"]}

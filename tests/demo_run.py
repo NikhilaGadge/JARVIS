@@ -107,7 +107,7 @@ print(json.dumps({
     "panels": panels,
     "tools": {
         name: json.loads(tools.run_tool(name, "{}"))
-        for name in ("get_weather", "get_events", "get_job_search_summary")
+        for name in ("get_weather", "get_events", "get_to_do_list", "get_job_search_summary")
     },
     "coming_week": json.loads(tools.run_tool("get_events", '{"days": 7}')),
     "said": said,

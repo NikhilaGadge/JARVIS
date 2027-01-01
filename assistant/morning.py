@@ -335,7 +335,8 @@ def events_line():
 
 def todo_line():
     try:
-        tasks = get_open_tasks()
+        with using("get_to_do_list"):
+            tasks = get_open_tasks()
     except ToolError as e:
         return Line(
             "Say that you couldn't check the to-do list, and why. Don't "

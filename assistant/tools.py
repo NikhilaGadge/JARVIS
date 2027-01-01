@@ -1,4 +1,4 @@
-"""Tools the model can call: time, weather, calendar, job search and shares."""
+"""Tools the model can call: time, weather, calendar, tasks, job search and shares."""
 
 import json
 import logging
@@ -12,6 +12,7 @@ from assistant.errors import ToolError
 from assistant.sources.apple_calendar import MAX_DAYS, get_events
 from assistant.sources.job_search import get_job_search_summary
 from assistant.sources.markets import get_market_overview, get_stock_report
+from assistant.sources.todo import get_to_do_list
 
 DAYS = ("today", "tomorrow", "day_after_tomorrow")
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
@@ -111,6 +112,7 @@ FUNCTIONS = {
     "get_current_time": get_current_time,
     "get_weather": get_weather,
     "get_events": get_events,
+    "get_to_do_list": get_to_do_list,
     "get_job_search_summary": get_job_search_summary,
     "get_market_overview": get_market_overview,
     "get_stock_report": get_stock_report,
@@ -184,6 +186,19 @@ TOOLS = [
                     },
                 },
             },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_to_do_list",
+            "description": (
+                "Get every open task on the user's to-do list. It is read-only. The "
+                "tasks are in the order of the list, which isn't an order of "
+                "priority, and nothing marks how urgent they are except their own "
+                "wording."
+            ),
+            "parameters": {"type": "object", "properties": {}},
         },
     },
     {
