@@ -40,18 +40,44 @@ def fetch(url, params):
     return response.json()
 
 
-def fetch_chart(symbol, period):
-    data = fetch(CHART_URL.format(symbol), {"range": period, "interval": "1d"})
+def fetch_chart(symbol, period, interval="1d"):
+    data = fetch(CHART_URL.format(symbol), {"range": period, "interval": interval})
     return data["chart"]["result"][0]
 
 
+def day_line(chart):
+    """Return the day's values for a small chart, or None if there are too few.
+
+    progress is how much of the trading day they cover, from 0 to 1.
+    """
+    try:
+        readings = [
+            (when, float(close))
+            for when, close in zip(chart["timestamp"], chart["indicators"]["quote"][0]["close"])
+            if close
+        ]
+        hours = chart["meta"]["currentTradingPeriod"]["regular"]
+        covered = (readings[-1][0] - readings[0][0]) / (hours["end"] - hours["start"])
+        if covered <= 0:
+            return None
+        return {
+            "values": [close for _, close in readings],
+            "previous_close": float(chart["meta"]["chartPreviousClose"]),
+            "progress": min(covered, 1),
+        }
+    except (KeyError, IndexError, TypeError, ValueError, ZeroDivisionError):
+        return None  # the value is still worth showing
+
+
 def fetch_index(symbol):
-    """Return an index's value, its change on the day and when that was."""
-    details = fetch_chart(symbol, "1d")["meta"]
+    """Return an index's value, its change on the day, when that was and its line."""
+    chart = fetch_chart(symbol, "1d", "5m")
+    details = chart["meta"]
     return {
         "value": float(details["regularMarketPrice"]),
         "change_percent": float(details["regularMarketChangePercent"]),
         "timestamp": int(details["regularMarketTime"]),
+        "line": day_line(chart),
     }
 
 

@@ -303,7 +303,7 @@ def weather_line():
 
 def events_line():
     try:
-        with using("get_todays_events"):
+        with using("get_events"):
             calendar = get_todays_events()
     except ToolError as e:
         return Line(

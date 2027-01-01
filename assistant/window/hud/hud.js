@@ -137,8 +137,33 @@ function whenOf(timestamp) {
     : when.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
+/** Draw an index's day. The dotted line is where it closed the day before. */
+function drawLine({ values, previous_close: before, progress }) {
+  const [width, height] = [100, 30]; // stretched to fit by the style sheet
+  const low = Math.min(before, ...values);
+  const high = Math.max(before, ...values);
+  const y = (value) => (height - 1 - ((value - low) / (high - low || 1)) * (height - 2)).toFixed(1);
+  const x = (i) => ((i / (values.length - 1)) * progress * width).toFixed(1);
+  const line = values.map((value, i) => `${x(i)} ${y(value)}`).join("L");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  for (const [name, d] of [
+    ["before", `M0 ${y(before)}H${width}`],
+    ["area", `M0 ${y(before)}L${line}V${y(before)}Z`],
+    ["line", `M${line}`],
+  ]) {
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("class", name);
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 function renderMarkets({ indices, warning }) {
-  const rows = indices.map(({ name, value, change_percent: change, timestamp }) => {
+  const rows = indices.map(({ name, value, change_percent: change, timestamp, line }) => {
     if (value === undefined) {
       return make("index", make("", name), make("dim", "No data"));
     }
@@ -148,10 +173,14 @@ function renderMarkets({ indices, warning }) {
     return make(
       "index",
       make("", name, make("dim", whenOf(timestamp))),
-      make("", value.toLocaleString("en-GB", {
-        minimumFractionDigits: 2, maximumFractionDigits: 2,
-      })),
-      make(`change ${direction}`, `${sign}${Math.abs(rounded).toFixed(2)}%`),
+      make(`chart ${direction}`, ...(line ? [drawLine(line)] : [])),
+      make(
+        "price",
+        value.toLocaleString("en-GB", {
+          minimumFractionDigits: 2, maximumFractionDigits: 2,
+        }),
+        make(direction, `${sign}${Math.abs(rounded).toFixed(2)}%`),
+      ),
     );
   });
   fill("markets", ...rows, ...(warning ? [make("dim", warning)] : []));

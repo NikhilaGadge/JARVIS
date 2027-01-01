@@ -9,7 +9,7 @@ import httpx
 
 from assistant.config import DEFAULT_CITY
 from assistant.errors import ToolError
-from assistant.sources.apple_calendar import get_todays_events
+from assistant.sources.apple_calendar import MAX_DAYS, get_events
 from assistant.sources.job_search import get_job_search_summary
 from assistant.sources.markets import get_market_overview, get_stock_report
 
@@ -110,7 +110,7 @@ def get_weather(city=DEFAULT_CITY, day="today"):
 FUNCTIONS = {
     "get_current_time": get_current_time,
     "get_weather": get_weather,
-    "get_todays_events": get_todays_events,
+    "get_events": get_events,
     "get_job_search_summary": get_job_search_summary,
     "get_market_overview": get_market_overview,
     "get_stock_report": get_stock_report,
@@ -155,12 +155,35 @@ TOOLS = [
     {
         "type": "function",
         "function": {
-            "name": "get_todays_events",
+            "name": "get_events",
             "description": (
-                "Get today's events from the user's Apple Calendar. It is "
-                "read-only and covers no other days."
+                "Get events from the user's Apple Calendar, for today or later days. "
+                "It is read-only. For several days, such as a weekend or a week, "
+                "make one call with the first day and the number of days. Any day "
+                "that was checked but isn't in the result has no events. The result "
+                "gives today's date too."
             ),
-            "parameters": {"type": "object", "properties": {}},
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "day": {
+                        "type": "string",
+                        "description": (
+                            "The first day: 'today', 'tomorrow', "
+                            "'day_after_tomorrow', a weekday such as 'friday' for "
+                            "the next one after today, or a date such as "
+                            "'2030-05-15'. Omit it for today."
+                        ),
+                    },
+                    "days": {
+                        "type": "integer",
+                        "description": (
+                            f"How many days to check, from 1 to {MAX_DAYS}. Omit it "
+                            "for one day."
+                        ),
+                    },
+                },
+            },
         },
     },
     {

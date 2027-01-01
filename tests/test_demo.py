@@ -68,9 +68,16 @@ class DemoRunTest(unittest.TestCase):
 
     def test_the_tools_agree_with_the_panels(self):
         panels, tools = self.run_["panels"], self.run_["tools"]
-        self.assertEqual(tools["get_todays_events"], panels["events"])
+        [today] = tools["get_events"]["days_with_events"]
+        self.assertEqual(today["events"], panels["events"]["events"])
         del panels["jobs"]["open_jobs"]
         self.assertEqual(tools["get_job_search_summary"], panels["jobs"])
+
+    def test_later_days_use_the_demo_data(self):
+        days = self.run_["coming_week"]["days_with_events"]
+        titles = [event["title"] for day in days[1:] for event in day["events"]]
+        self.assertEqual(titles, [event["title"] for event in self.data["later_events"]])
+        self.assertNotIn("in_days", json.dumps(days))
 
     def test_the_brief_uses_the_demo_data(self):
         greeting, brief, jobs = self.run_["said"]
@@ -108,7 +115,7 @@ class DemoDataTest(unittest.TestCase):
             patch.object(job_search, "STATE_FILE") as state,
         ):
             for source in (
-                apple_calendar.get_todays_events, todo.get_open_tasks,
+                apple_calendar.get_todays_events, apple_calendar.get_events, todo.get_open_tasks,
                 job_search.get_job_search, job_search.get_job_search_summary,
             ):
                 with self.assertRaisesRegex(ToolError, "Demo mode can't start"):
